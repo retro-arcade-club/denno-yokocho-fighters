@@ -122,6 +122,9 @@
     @media (orientation: landscape) and (max-height: 560px) { #app { max-width: none; } }
     .screen { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; visibility: hidden; pointer-events: none; }
     .screen.active { display: flex; visibility: visible; pointer-events: auto; }
+    /* Decorative / inactive layers must never sit above a control or intercept a touch */
+    .title-bg, .title-bg::after, .logo, .title-heroes, .title-heroes .hero, .sc-shade, .sc-thumb,
+    .start-hint, #toast, .screen:not(.active), .modal:not(.open) { pointer-events: none; }
 
     /* ---------- generic buttons ---------- */
     .btn-primary {
@@ -1403,20 +1406,22 @@
          finger drift),
        - a tap whose only job was to stop a moving scroll is swallowed,
        - a quick second tap can be eaten by double-tap zoom.
-     So a control also activates on pointerup — or, when the browser
-     already cancelled the pointer for a scroll, on touchend — as long
-     as the finger stayed within a generous slop, the press was short,
-     the finger still rests on the control, and no scroll actually
-     happened. The native `click` that follows is de-duplicated against
-     that activation, so an action runs exactly once (never double-fires,
-     never drops a tap). Keyboard Enter/Space still arrives as a plain
-     `click` and works as before.
+     So a control ALSO activates early on touchend when the finger
+     stayed within 14px, the press was <= 600ms, the target is still
+     inside the control, and no real scroll happened (> 12px on a
+     scrollable ancestor; iOS rubber-band bounce is ignored). The
+     compatibility click of that already-handled touch is cancelled at
+     the source (touchend.preventDefault), and any click that still
+     arrives is de-duplicated PER CONTROL only — never globally, so a
+     fast tap on another button is always its own real tap. Whenever
+     touchend does not fire the handler (scroll, drag, long press,
+     pointercancel, bounce, keyboard, assistive tap, mouse), nothing is
+     blocked: the browser's native `click` runs the handler normally.
   ============================================================ */
-  const TAP_SLOP = 16;         // px of finger drift that still counts as a tap
-  const TAP_MAX_MS = 800;      // a longer press is left to the native click
-  const TAP_DEDUPE_MS = 500;   // native click arriving within this window after an early tap is ignored
-  const TAP_SCROLL_TOL = 4;    // px of scrollTop drift still treated as no scroll (iOS fractional scrollTop)
-  let recentTapEl = null, recentTapAt = 0;
+  const TAP_SLOP = 14;         // px of finger drift that still counts as a tap
+  const TAP_MAX_MS = 600;      // a longer press is left to the native click
+  const TAP_DEDUPE_MS = 320;   // per-control only: THIS control ignores its own follow-up click within this window
+  const TAP_SCROLL_TOL = 12;   // px of scrollTop drift still treated as no scroll (iOS rubber-band bounce)
 
   function tapPoint(e) {
     const t = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : null;
@@ -1429,13 +1434,16 @@
     const m = 14;
     return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
   }
+  // Per-control ONLY: has THIS exact control already run its handler for the gesture whose click is arriving?
+  // Never global — a fast tap on any other control is always its own real tap.
   function tapFiredRecently(el) {
     return !!(el && el.__ntsfTapAt && (Date.now() - el.__ntsfTapAt) < TAP_DEDUPE_MS);
   }
   function tapMark(el) {
-    const now = Date.now();
-    try { el.__ntsfTapAt = now; } catch (e) {}
-    recentTapEl = el; recentTapAt = now;
+    try { el.__ntsfTapAt = Date.now(); } catch (e) {}
+  }
+  function tapClear(el) {
+    try { el.__ntsfTapAt = 0; } catch (e) {}
   }
   function tapIsOff(el) {
     return el.disabled === true || el.getAttribute("aria-disabled") === "true";
@@ -1449,102 +1457,70 @@
     }
     return null;
   }
-  // A delayed compatibility click that belongs to an earlier, already-handled tap and lands on
-  // a DIFFERENT element after the screen/modal changed (ghost click).
-  function tapLooksLikeGhost(e) {
-    if (!recentTapEl) return false;
-    if ((Date.now() - recentTapAt) >= TAP_DEDUPE_MS) return false;
-    const t = e.target;
-    if (!t) return false;
-    if (t === recentTapEl) return false;
-    if (recentTapEl.contains && recentTapEl.contains(t)) return false;
-    if (t.contains && t.contains(recentTapEl)) return false;
-    return true;
-  }
-
-  // A fresh press or key always starts a new interaction: forget the last handled tap so its
-  // follow-up click is never mistaken for a ghost.
-  document.addEventListener("pointerdown", function () { recentTapEl = null; }, true);
-  document.addEventListener("touchstart", function () { recentTapEl = null; }, { capture: true, passive: true });
-  document.addEventListener("keydown", function () { recentTapEl = null; }, true);
-
-  // Ghost-click guard for plain native links (share / OFUSE / partner links). Controls wired
-  // through onTap()/onTapDelegate() are marked data-tapbound and do their OWN per-element guard,
-  // so a genuine click on any button is never swallowed here.
-  document.addEventListener("click", function (e) {
-    if (!e.isTrusted) return;
-    const t = e.target;
-    if (t && t.closest && t.closest("[data-tapbound]")) return;
-    if (!tapLooksLikeGhost(e)) return;
-    if (e.cancelable) e.preventDefault();
-    e.stopPropagation();
-  }, true);
 
   // Shared tap core. `target` receives the events, `resolveEl(e)` returns the control for that event
   // (the element itself for onTap, or the closest matching card for onTapDelegate).
+  // A control fires early on pointerup / touchend ONLY when this exact gesture is a clean short tap on
+  // THIS control (dx/dy <= 14px, <= 600ms, finger/target still on the control, no real scroll).
+  // Nothing is ever blocked globally: if early firing did not happen for any reason (scroll bounce,
+  // pointercancel, long press, keyboard, assistive tap, mouse), the browser's own click runs the handler.
   function bindTapCore(target, resolveEl, fire) {
     if (!target) return;
     try { target.setAttribute("data-tapbound", "1"); } catch (e) {}
     let st = null;
-    // Pointer and Touch events use different ids (pointerId vs touch identifier) — compare like with like.
-    const sameId = (s, e, p) => {
-      if (e.changedTouches) return s.tid === undefined || p.id === undefined || s.tid === p.id;
-      return s.pid === undefined || p.id === undefined || s.pid === p.id;
-    };
     const down = (e) => {
-      if (e.type === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
-      if (e.isPrimary === false) return;
-      const isTouch = e.type === "touchstart";
+      if (e.touches && e.touches.length > 1) { st = null; return; } // multi-touch gesture is not a tap
       const el = resolveEl(e);
       if (!el || tapIsOff(el)) return;
       const p = tapPoint(e); if (!p) return;
-      if (isTouch && st && st.el === el && (Date.now() - st.t) < 120) {
-        // same gesture already started by pointerdown: remember the touch id, keep the pointer start
-        if (st.tid === undefined) st.tid = p.id;
-        return;
-      }
+      // A fresh press on this control always starts a new gesture: its own dedupe mark is cleared.
+      tapClear(el);
       const sc = findScroller(el);
-      st = {
-        el: el, x: p.x, y: p.y, t: Date.now(),
-        pid: isTouch ? undefined : p.id,
-        tid: isTouch ? p.id : undefined,
-        sc: sc, stx: sc ? sc.scrollTop : 0
-      };
+      st = { el: el, x: p.x, y: p.y, t: Date.now(), tid: p.id, sc: sc, stx: sc ? sc.scrollTop : 0 };
     };
     const move = (e) => {
       if (!st) return;
       const p = tapPoint(e); if (!p) return;
-      if (!sameId(st, e, p)) return;
+      if (st.tid !== undefined && p.id !== undefined && st.tid !== p.id) return;
       if (Math.abs(p.x - st.x) > TAP_SLOP || Math.abs(p.y - st.y) > TAP_SLOP) st = null;
     };
     const finish = (e) => {
       // a control nested inside an onTap root (button inside a modal backdrop) already handled this gesture
       if (e.__ntsfTapHandled) return;
       if (!st) return;
+      if (e.touches && e.touches.length > 0) return; // another finger is still down
       const p = tapPoint(e); if (!p) return;
-      if (!sameId(st, e, p)) return;
+      if (st.tid !== undefined && p.id !== undefined && st.tid !== p.id) return;
       const s = st; st = null;
       if (tapIsOff(s.el)) return;
       if (Date.now() - s.t > TAP_MAX_MS) return;
-      // a real scroll inside the same container is not a tap (small tolerance for fractional scrollTop)
+      // a real scroll inside the same container is not a tap (12px tolerance for iOS rubber-band bounce)
       if (s.sc && Math.abs(s.sc.scrollTop - s.stx) > TAP_SCROLL_TOL) return;
       if (Math.abs(p.x - s.x) > TAP_SLOP || Math.abs(p.y - s.y) > TAP_SLOP) return;
+      const tg = e.target;
+      if (tg && tg.nodeType === 1 && s.el.contains && !s.el.contains(tg)) return;
       if (!tapHit(s.el, p.x, p.y)) return;
       try { e.__ntsfTapHandled = true; } catch (err) {}
       tapMark(s.el);
+      // Cancel the compatibility click of THIS already-handled touch at the source so it can never
+      // land on a different button/screen that replaced this one when the handler ran.
+      if (e.cancelable) e.preventDefault();
       fire(s.el, e);
     };
     const cancel = () => { st = null; };
-    // Pointer events (iOS 13+, Android, desktop). pointercancel is deliberately NOT clearing `st`:
-    // when WebKit/Blink turns a mildly jittery touch into a scroll it cancels the pointer, but the
-    // touch sequence still ends with touchend, where `finish` gets its last chance to fire the tap.
-    target.addEventListener("pointerdown", down, { passive: true });
-    target.addEventListener("pointermove", move, { passive: true });
-    target.addEventListener("pointerup", finish);
-    // Touch events: the fallback for the pointer-cancelled case, and the whole path on old browsers.
+    // A fresh non-touch press (mouse/pen) on this control also clears its own dedupe mark.
+    const clearOnPointerDown = (e) => {
+      if (e.pointerType === "touch") return;
+      const el = resolveEl(e);
+      if (el) tapClear(el);
+    };
+    // Touch events are the ONLY early activation path, and only for a clean short tap on THIS control.
+    // If touchend did not fire (scroll, drag, long press, pointercancel, rubber-band bounce, keyboard,
+    // assistive tap, mouse…), nothing is blocked anywhere: the browser's native `click` runs the handler.
+    target.addEventListener("pointerdown", clearOnPointerDown, { passive: true });
     target.addEventListener("touchstart", down, { passive: true });
     target.addEventListener("touchmove", move, { passive: true });
-    target.addEventListener("touchend", finish);
+    target.addEventListener("touchend", finish, { passive: false });
     target.addEventListener("touchcancel", cancel);
   }
 
@@ -1552,9 +1528,13 @@
     if (!el) return;
     bindTapCore(el, function () { return el; }, function (_el, e) { handler(e); });
     el.addEventListener("click", function (e) {
-      // only swallow the native click when THIS exact control already handled this tap
-      if (e.isTrusted && tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
-      if (e.isTrusted && tapLooksLikeGhost(e)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      // Only swallow the browser's follow-up click for THIS control when THIS same control already
+      // ran for this gesture. Keyboard / assistive clicks (detail 0) and every other click run.
+      if (e.isTrusted && e.detail > 0 && tapFiredRecently(el)) {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (tapIsOff(el)) return;
       handler(e);
     });
@@ -1570,8 +1550,11 @@
     bindTapCore(root, match, function (el, e) { handler(el, e); });
     root.addEventListener("click", function (e) {
       const el = match(e); if (!el) return;
-      if (e.isTrusted && tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
-      if (e.isTrusted && tapLooksLikeGhost(e)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      if (e.isTrusted && e.detail > 0 && tapFiredRecently(el)) {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (tapIsOff(el)) return;
       handler(el, e);
     });
