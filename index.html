@@ -589,7 +589,7 @@
       position: absolute; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
       visibility: hidden; pointer-events: none;
       padding: max(10px, env(safe-area-inset-top)) 12px max(16px, calc(env(safe-area-inset-bottom) + 12px));
-      background: rgba(5, 2, 15, .84); backdrop-filter: blur(3px);
+      background: rgba(5, 2, 15, .88);
     }
     .modal.open { display: flex; visibility: visible; pointer-events: auto; }
     .modal-card {
@@ -601,13 +601,13 @@
     }
     .modal-title { margin: 0; font-size: 22px; font-weight: 800; text-align: center; color: #fff; text-shadow: 0 0 10px rgba(255, 63, 164, .65); }
     .modal-sub { margin: -6px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; }
-    .modal-close { width: 100%; margin-top: 2px; }
+    .modal-close { width: 100%; margin-top: 2px; position: relative; z-index: 5; }
     .pause-card { max-width: 340px; gap: 8px; overflow: hidden; }
     .pause-card .btn-primary, .pause-card .btn-ghost { width: 100%; }
-    .pause-resume { flex: 0 0 auto; }
+    .pause-resume { flex: 0 0 auto; position: relative; z-index: 5; }
     /* Modals with a long body: the body scrolls inside, the close/OK button is ALWAYS pinned and visible */
     .pause-scroll, .guide-scroll, .stage-scroll {
-      flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
       display: flex; flex-direction: column; padding: 0 2px 2px;
     }
     .pause-scroll { gap: 10px; }
@@ -637,7 +637,7 @@
     /* ---------- how to play ---------- */
     #howToOverlay { z-index: 70; }
     .howto-card { max-width: 400px; gap: 9px; overflow: hidden; }
-    .howto-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 0 2px 2px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .howto-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 0 2px 2px; overscroll-behavior: contain; }
     .howto-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
     .howto-row {
       display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px;
@@ -664,7 +664,7 @@
     .howto-win-title { font-size: 14px; font-weight: 800; color: #ffe14d; }
     .howto-win-desc { font-size: 13px; font-weight: 700; line-height: 1.55; color: #fff4ff; }
     .howto-keys { font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--muted); }
-    .howto-ok { width: 100%; flex: 0 0 auto; }
+    .howto-ok { width: 100%; flex: 0 0 auto; position: relative; z-index: 5; }
     .howto-ok.is-start { font-size: 24px; letter-spacing: 3px; }
     @media (orientation: landscape) and (max-height: 560px) {
       .howto-card { padding: 10px 12px; gap: 6px; }
@@ -1398,164 +1398,30 @@
   const $ = (id) => document.getElementById(id);
 
   /* ============================================================
-     TAP ACTIVATION — reliable presses on iOS Safari / WKWebView
+     TAP ACTIVATION — native `click`
      ------------------------------------------------------------
-     Waiting for the native `click` alone loses taps on iPhone:
-       - the browser turns a slightly jittery tap into a scroll and
-         never fires `click` (WebKit cancels the pointer at ~10 px of
-         finger drift),
-       - a tap whose only job was to stop a moving scroll is swallowed,
-       - a quick second tap can be eaten by double-tap zoom.
-     So a control ALSO activates early on touchend when the finger
-     stayed within 14px, the press was <= 600ms, the target is still
-     inside the control, and no real scroll happened (> 12px on a
-     scrollable ancestor; iOS rubber-band bounce is ignored). The
-     compatibility click of that already-handled touch is cancelled at
-     the source (touchend.preventDefault), and any click that still
-     arrives is de-duplicated PER CONTROL only — never globally, so a
-     fast tap on another button is always its own real tap. Whenever
-     touchend does not fire the handler (scroll, drag, long press,
-     pointercancel, bounce, keyboard, assistive tap, mouse), nothing is
-     blocked: the browser's native `click` runs the handler normally.
+     Every UI control uses the browser's own `click` event. CSS
+     `touch-action: manipulation` removes the 300ms / double-tap
+     delay on iOS natively, and nothing intercepts touchstart /
+     touchend / pointerdown on UI buttons, so taps never fight
+     scrolling inside modals.
+     (The battle pad `.ctrl` / `.act-btn` keeps its own
+     pointerdown / pointerup input system and is untouched.)
   ============================================================ */
-  const TAP_SLOP = 14;         // px of finger drift that still counts as a tap
-  const TAP_MAX_MS = 600;      // a longer press is left to the native click
-  const TAP_DEDUPE_MS = 320;   // per-control only: THIS control ignores its own follow-up click within this window
-  const TAP_SCROLL_TOL = 12;   // px of scrollTop drift still treated as no scroll (iOS rubber-band bounce)
-
-  function tapPoint(e) {
-    const t = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : null;
-    if (t && typeof t.clientX === "number") return { x: t.clientX, y: t.clientY, id: t.identifier };
-    if (typeof e.clientX === "number") return { x: e.clientX, y: e.clientY, id: e.pointerId };
-    return null;
-  }
-  function tapHit(el, x, y) {
-    const r = el.getBoundingClientRect();
-    const m = 14;
-    return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
-  }
-  // Per-control ONLY: has THIS exact control already run its handler for the gesture whose click is arriving?
-  // Never global — a fast tap on any other control is always its own real tap.
-  function tapFiredRecently(el) {
-    return !!(el && el.__ntsfTapAt && (Date.now() - el.__ntsfTapAt) < TAP_DEDUPE_MS);
-  }
-  function tapMark(el) {
-    try { el.__ntsfTapAt = Date.now(); } catch (e) {}
-  }
-  function tapClear(el) {
-    try { el.__ntsfTapAt = 0; } catch (e) {}
-  }
-  function tapIsOff(el) {
-    return el.disabled === true || el.getAttribute("aria-disabled") === "true";
-  }
-  function findScroller(el) {
-    let n = el;
-    while (n && n !== document.body && n !== document.documentElement) {
-      const cs = getComputedStyle(n);
-      if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;
-      n = n.parentElement;
-    }
-    return null;
-  }
-
-  // Shared tap core. `target` receives the events, `resolveEl(e)` returns the control for that event
-  // (the element itself for onTap, or the closest matching card for onTapDelegate).
-  // A control fires early on pointerup / touchend ONLY when this exact gesture is a clean short tap on
-  // THIS control (dx/dy <= 14px, <= 600ms, finger/target still on the control, no real scroll).
-  // Nothing is ever blocked globally: if early firing did not happen for any reason (scroll bounce,
-  // pointercancel, long press, keyboard, assistive tap, mouse), the browser's own click runs the handler.
-  function bindTapCore(target, resolveEl, fire) {
-    if (!target) return;
-    try { target.setAttribute("data-tapbound", "1"); } catch (e) {}
-    let st = null;
-    const down = (e) => {
-      if (e.touches && e.touches.length > 1) { st = null; return; } // multi-touch gesture is not a tap
-      const el = resolveEl(e);
-      if (!el || tapIsOff(el)) return;
-      const p = tapPoint(e); if (!p) return;
-      // A fresh press on this control always starts a new gesture: its own dedupe mark is cleared.
-      tapClear(el);
-      const sc = findScroller(el);
-      st = { el: el, x: p.x, y: p.y, t: Date.now(), tid: p.id, sc: sc, stx: sc ? sc.scrollTop : 0 };
-    };
-    const move = (e) => {
-      if (!st) return;
-      const p = tapPoint(e); if (!p) return;
-      if (st.tid !== undefined && p.id !== undefined && st.tid !== p.id) return;
-      if (Math.abs(p.x - st.x) > TAP_SLOP || Math.abs(p.y - st.y) > TAP_SLOP) st = null;
-    };
-    const finish = (e) => {
-      // a control nested inside an onTap root (button inside a modal backdrop) already handled this gesture
-      if (e.__ntsfTapHandled) return;
-      if (!st) return;
-      if (e.touches && e.touches.length > 0) return; // another finger is still down
-      const p = tapPoint(e); if (!p) return;
-      if (st.tid !== undefined && p.id !== undefined && st.tid !== p.id) return;
-      const s = st; st = null;
-      if (tapIsOff(s.el)) return;
-      if (Date.now() - s.t > TAP_MAX_MS) return;
-      // a real scroll inside the same container is not a tap (12px tolerance for iOS rubber-band bounce)
-      if (s.sc && Math.abs(s.sc.scrollTop - s.stx) > TAP_SCROLL_TOL) return;
-      if (Math.abs(p.x - s.x) > TAP_SLOP || Math.abs(p.y - s.y) > TAP_SLOP) return;
-      const tg = e.target;
-      if (tg && tg.nodeType === 1 && s.el.contains && !s.el.contains(tg)) return;
-      if (!tapHit(s.el, p.x, p.y)) return;
-      try { e.__ntsfTapHandled = true; } catch (err) {}
-      tapMark(s.el);
-      // Cancel the compatibility click of THIS already-handled touch at the source so it can never
-      // land on a different button/screen that replaced this one when the handler ran.
-      if (e.cancelable) e.preventDefault();
-      fire(s.el, e);
-    };
-    const cancel = () => { st = null; };
-    // A fresh non-touch press (mouse/pen) on this control also clears its own dedupe mark.
-    const clearOnPointerDown = (e) => {
-      if (e.pointerType === "touch") return;
-      const el = resolveEl(e);
-      if (el) tapClear(el);
-    };
-    // Touch events are the ONLY early activation path, and only for a clean short tap on THIS control.
-    // If touchend did not fire (scroll, drag, long press, pointercancel, rubber-band bounce, keyboard,
-    // assistive tap, mouse…), nothing is blocked anywhere: the browser's native `click` runs the handler.
-    target.addEventListener("pointerdown", clearOnPointerDown, { passive: true });
-    target.addEventListener("touchstart", down, { passive: true });
-    target.addEventListener("touchmove", move, { passive: true });
-    target.addEventListener("touchend", finish, { passive: false });
-    target.addEventListener("touchcancel", cancel);
-  }
-
   function onTap(el, handler) {
     if (!el) return;
-    bindTapCore(el, function () { return el; }, function (_el, e) { handler(e); });
     el.addEventListener("click", function (e) {
-      // Only swallow the browser's follow-up click for THIS control when THIS same control already
-      // ran for this gesture. Keyboard / assistive clicks (detail 0) and every other click run.
-      if (e.isTrusted && e.detail > 0 && tapFiredRecently(el)) {
-        if (e.cancelable) e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      if (tapIsOff(el)) return;
+      if (el.disabled || el.getAttribute("aria-disabled") === "true") return;
       handler(e);
     });
   }
 
-  // Same tap logic for dynamically rendered lists (fighter cards, stage cards, language buttons).
+  // Same wiring for dynamically rendered lists (fighter cards, stage cards, language buttons).
   function onTapDelegate(root, selector, handler) {
     if (!root) return;
-    const match = (e) => {
-      const t = e.target && e.target.closest ? e.target.closest(selector) : null;
-      return t && root.contains(t) ? t : null;
-    };
-    bindTapCore(root, match, function (el, e) { handler(el, e); });
     root.addEventListener("click", function (e) {
-      const el = match(e); if (!el) return;
-      if (e.isTrusted && e.detail > 0 && tapFiredRecently(el)) {
-        if (e.cancelable) e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      if (tapIsOff(el)) return;
+      const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+      if (!el || !root.contains(el) || el.disabled || el.getAttribute("aria-disabled") === "true") return;
       handler(el, e);
     });
   }
@@ -1588,13 +1454,25 @@
     audioUnlocked = true;
     try { bgm.play().catch(function () {}); } catch (e) {}
   }
+  // Small per-sound pool (max 4 elements each). Avoids allocating a new Audio element
+  // on every hit; reuses finished players so overlapping hits still layer naturally.
+  const SFX_POOL = {};
   function playSfx(name, vol) {
     try {
       const base = SFX_BASE[name];
       if (!base) return;
-      const a = base.cloneNode();
+      const pool = SFX_POOL[name] || (SFX_POOL[name] = []);
+      let a = null;
+      for (let i = 0; i < pool.length; i++) {
+        if (pool[i].paused || pool[i].ended) { a = pool[i]; break; }
+      }
+      if (!a) {
+        if (pool.length < 4) { a = base.cloneNode(); pool.push(a); }
+        else a = pool[Math.floor(Math.random() * pool.length)];
+      }
       a.volume = Math.max(0, Math.min(1, (vol === undefined ? 1 : vol) * volumeMul()));
-      a.play().catch(function () {});
+      try { a.currentTime = 0; } catch (err) {}
+      const pr = a.play(); if (pr && pr.catch) pr.catch(function () {});
     } catch (e) {}
   }
   function setBgm(name, vol) {
@@ -1648,11 +1526,20 @@
     if (actionQueue.length > 6) actionQueue.shift();
   }
 
+  // Battle pad input. Every pad button fires on press and releases on lift.
+  // Release is listened for on window (not only on the button) and a touch-event
+  // fallback covers WebViews where Pointer Events are missed. No setPointerCapture
+  // and no lostpointercapture: on iOS Safari/WKWebView those can fire immediately
+  // and clear held inputs (guard / direction) the instant they are pressed.
   document.querySelectorAll(".ctrl").forEach((btn) => {
     const k = btn.dataset.k;
-    const press = (e) => {
-      if (e.cancelable) e.preventDefault();
-      try { if (e.pointerId !== undefined) btn.setPointerCapture(e.pointerId); } catch (err) {}
+    const isHold = (k === "left" || k === "right" || k === "guard" || k === "down" || k === "up");
+    let activePid = null;      // pointerId currently holding this button
+    let activeTouchId = null;  // touch identifier when the touch fallback pressed it
+    let lastTouchId = null;    // last touch that started on this button (for release safety)
+    let lastPressAt = 0;
+
+    const firePress = () => {
       btn.classList.add("pressed");
       if (k === "left" || k === "right" || k === "guard" || k === "down") {
         input[k] = true;
@@ -1665,14 +1552,53 @@
         queueAction(k);
       }
     };
-    const release = (e) => {
+    const fireRelease = () => {
       btn.classList.remove("pressed");
-      if (k === "left" || k === "right" || k === "guard" || k === "down" || k === "up") input[k] = false;
+      if (isHold) input[k] = false;
     };
-    btn.addEventListener("pointerdown", press);
-    btn.addEventListener("pointerup", release);
-    btn.addEventListener("pointercancel", release);
-    btn.addEventListener("lostpointercapture", release);
+    const pressPointer = (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (activePid !== null || activeTouchId !== null) return;
+      if (e.cancelable) e.preventDefault();
+      activePid = (e.pointerId !== undefined) ? e.pointerId : -1;
+      lastPressAt = nowMs();
+      firePress();
+    };
+    const releasePointer = (e) => {
+      if (activePid === null) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== activePid) return;
+      activePid = null;
+      if (activeTouchId === null) fireRelease();
+    };
+    btn.addEventListener("pointerdown", pressPointer);
+    window.addEventListener("pointerup", releasePointer);
+    window.addEventListener("pointercancel", releasePointer);
+
+    // Touch fallback: only when Pointer Events did not already press this gesture.
+    const startTouch = (e) => {
+      const tc = e.changedTouches && e.changedTouches[0];
+      lastTouchId = tc ? tc.identifier : -1;
+      if (activeTouchId !== null || activePid !== null) return;
+      if (nowMs() - lastPressAt < 500) return; // pointerdown already handled this touch
+      if (e.cancelable) e.preventDefault();
+      activeTouchId = lastTouchId;
+      lastPressAt = nowMs();
+      firePress();
+    };
+    const endTouch = (e) => {
+      if (activeTouchId === null && activePid === null) return;
+      const list = e.changedTouches;
+      const id = (list && list.length) ? list[0].identifier : null;
+      const mine = activeTouchId !== null && (id === null || id === activeTouchId);
+      const pointerTouch = activePid !== null && lastTouchId !== null && (id === null || id === lastTouchId);
+      if (!mine && !pointerTouch) return; // another finger lifted: keep this button held
+      if (mine) activeTouchId = null;
+      if (pointerTouch) activePid = null;
+      if (activeTouchId === null && activePid === null) fireRelease();
+    };
+    btn.addEventListener("touchstart", startTouch, { passive: false });
+    btn.addEventListener("touchend", endTouch);
+    btn.addEventListener("touchcancel", endTouch);
   });
 
   window.addEventListener("keydown", (e) => {
@@ -1729,6 +1655,13 @@
     IMGS[src] = im;
   });
 
+  // Cached canvas gradients (rebuilt only when the canvas / VH changes).
+  const GRAD_CACHE = {};
+  function gradCache(key, make) {
+    let g = GRAD_CACHE[key];
+    if (!g) { g = make(); GRAD_CACHE[key] = g; }
+    return g;
+  }
   function resizeCanvas() {
     const wrap = canvas.parentElement;
     const rect = wrap.getBoundingClientRect();
@@ -1739,6 +1672,7 @@
     VH = Math.round(VW * rect.height / rect.width);
     VH = Math.max(240, Math.min(VH, 480));
     GROUND = VH - 46;
+    for (const gk in GRAD_CACHE) delete GRAD_CACHE[gk];
   }
   window.addEventListener("resize", function () {
     if (state.screen === "battle") {
@@ -2468,6 +2402,7 @@
       if (p.type === "trail") p.size *= 0.96;
       if (p.life <= 0) arr.splice(i, 1);
     }
+    if (arr.length > 320) arr.splice(0, arr.length - 320);
   }
 
   /* ============================================================
@@ -2814,10 +2749,12 @@
       ctx.fillStyle = stage.tint;
       ctx.fillRect(-30, -30, VW + 60, VH + 60);
     }
-    const grd = ctx.createLinearGradient(0, VH - 90, 0, VH);
-    grd.addColorStop(0, "rgba(0,0,0,0)");
-    grd.addColorStop(1, "rgba(0,0,0,0.5)");
-    ctx.fillStyle = grd;
+    ctx.fillStyle = gradCache("bottom", function () {
+      const grd = ctx.createLinearGradient(0, VH - 90, 0, VH);
+      grd.addColorStop(0, "rgba(0,0,0,0)");
+      grd.addColorStop(1, "rgba(0,0,0,0.5)");
+      return grd;
+    });
     ctx.fillRect(-30, VH - 90, VW + 60, 120);
 
     // fighters
@@ -3161,26 +3098,46 @@
   }
 
   /* ---- 3D prop illustrations (prop_beer.png / prop_bag.png / prop_cig.png) ---- */
-  function drawPropIcon(c, src, x, y, size, rot, flip, glowColor, glowR) {
+  // Props are pre-rendered ONCE per (image, size, glow) into an offscreen 2x canvas,
+  // so per-frame drawing is a single drawImage with no shadowBlur (huge iOS cost) and
+  // no per-frame radial gradient.
+  const PROP_CACHE = {};
+  function getPropCanvas(src, size, glowColor, glowR) {
+    const key = src + "|" + size + "|" + glowColor + "|" + glowR;
+    if (PROP_CACHE[key]) return PROP_CACHE[key];
     const img = IMGS[src];
-    if (!loadOk(img)) return false;
-    c.save();
-    c.translate(x, y);
-    // soft neon drop-glow behind the prop
+    if (!loadOk(img)) return null;
+    const pad = Math.ceil(glowR) + 10;
+    const dim = Math.ceil(size) + pad * 2;
+    const cv = document.createElement("canvas");
+    cv.width = dim * 2; cv.height = dim * 2;
+    const x = cv.getContext("2d");
+    x.scale(2, 2);
+    const c0 = dim / 2;
     if (glowR > 0) {
-      const gl = c.createRadialGradient(0, 0, 4, 0, 0, glowR);
+      const gl = x.createRadialGradient(c0, c0, 4, c0, c0, glowR);
       gl.addColorStop(0, glowColor);
       gl.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = gl;
-      c.beginPath(); c.arc(0, 0, glowR, 0, Math.PI * 2); c.fill();
+      x.fillStyle = gl;
+      x.beginPath(); x.arc(c0, c0, glowR, 0, Math.PI * 2); x.fill();
     }
+    x.shadowColor = glowColor;
+    x.shadowBlur = 16;
+    x.drawImage(img, c0 - size / 2, c0 - size / 2, size, size);
+    x.shadowBlur = 7;
+    x.drawImage(img, c0 - size / 2, c0 - size / 2, size, size);
+    const entry = { cv: cv, dim: dim, c0: c0 };
+    PROP_CACHE[key] = entry;
+    return entry;
+  }
+  function drawPropIcon(c, src, x, y, size, rot, flip, glowColor, glowR) {
+    const pc = getPropCanvas(src, Math.round(size), glowColor, Math.round(glowR));
+    if (!pc) return false;
+    c.save();
+    c.translate(x, y);
     if (flip < 0) c.scale(-1, 1);
     c.rotate(rot);
-    c.shadowColor = glowColor;
-    c.shadowBlur = 16;
-    c.drawImage(img, -size / 2, -size / 2, size, size);
-    c.shadowBlur = 7;
-    c.drawImage(img, -size / 2, -size / 2, size, size);
+    c.drawImage(pc.cv, -pc.c0, -pc.c0, pc.dim, pc.dim);
     c.restore();
     return true;
   }
@@ -3575,6 +3532,10 @@
     c.restore();
   }
 
+  const TEXT_FONTS = {};
+  function textFont(size) {
+    return TEXT_FONTS[size] || (TEXT_FONTS[size] = "900 " + size + 'px "NTF Sans JP","NTF Sans KR","Hiragino Sans","Apple SD Gothic Neo","Noto Sans JP",sans-serif');
+  }
   function drawParticles(c) {
     const arr = state.particles;
     for (let i = 0; i < arr.length; i++) {
@@ -3657,7 +3618,7 @@
         c.beginPath(); c.arc(p.x, p.y, ds, 0, Math.PI * 2); c.fill();
       } else if (p.type === "text") {
         c.globalAlpha = Math.min(1, k * 2);
-        c.font = "900 " + p.size + 'px "NTF Sans JP","NTF Sans KR","Hiragino Sans","Apple SD Gothic Neo","Noto Sans JP",sans-serif';
+        c.font = textFont(p.size);
         c.textAlign = "center";
         c.textBaseline = "middle";
         c.lineJoin = "round";
@@ -3701,9 +3662,15 @@
     if (mirrored) c.fillRect(x + w - w * ghost, y, w * ghost, h);
     else c.fillRect(x, y, w * ghost, h);
     const low = ratio <= 0.3;
-    const g = c.createLinearGradient(0, y, 0, y + h);
-    if (low) { g.addColorStop(0, "#ff5a3c"); g.addColorStop(1, "#a80f1a"); }
-    else { g.addColorStop(0, "#fff45c"); g.addColorStop(0.5, "#ffd21a"); g.addColorStop(1, "#ff9a00"); }
+    const g = low ? gradCache("hpLow", function () {
+      const gr = c.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, "#ff5a3c"); gr.addColorStop(1, "#a80f1a");
+      return gr;
+    }) : gradCache("hpNorm", function () {
+      const gr = c.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, "#fff45c"); gr.addColorStop(0.5, "#ffd21a"); gr.addColorStop(1, "#ff9a00");
+      return gr;
+    });
     c.fillStyle = g;
     const fw = w * ratio;
     if (mirrored) c.fillRect(x + w - fw, y, fw, h);
@@ -3721,9 +3688,12 @@
     rr(c, x - 1, y - 1, w + 2, h + 2, 3);
     c.stroke();
     const r = f.gauge / 100;
-    const g = c.createLinearGradient(x, 0, x + w, 0);
-    g.addColorStop(0, "#2ff0ff");
-    g.addColorStop(1, "#ff3fa4");
+    const g = gradCache(mirrored ? "gaugeR" : "gaugeL", function () {
+      const gr = c.createLinearGradient(x, 0, x + w, 0);
+      gr.addColorStop(0, "#2ff0ff");
+      gr.addColorStop(1, "#ff3fa4");
+      return gr;
+    });
     c.fillStyle = g;
     const fw = w * r;
     if (mirrored) c.fillRect(x + w - fw, y, fw, h);
@@ -4663,25 +4633,30 @@
     } else {
       acc = 0;
     }
-    if (state.screen === "battle") render();
+    if (state.screen === "battle" && !state.paused) render();
     updateSpecialReadyUI();
   }
   let lastReady = null, lastDodgeCd = null;
+  const specialBtnEl = $("specialBtn");
+  const dodgeBtnEl = $("dodgeBtn");
   function updateSpecialReadyUI() {
-    const btn = $("specialBtn");
-    if (btn) {
-      const ready = !!(state.screen === "battle" && state.p && state.p.gauge >= 100 && state.phase === "fight");
+    if (state.screen !== "battle") {
+      if (lastReady !== false) { lastReady = false; if (specialBtnEl) specialBtnEl.classList.remove("ready"); }
+      if (lastDodgeCd !== false) { lastDodgeCd = false; if (dodgeBtnEl) dodgeBtnEl.classList.remove("cd"); }
+      return;
+    }
+    if (specialBtnEl) {
+      const ready = !!(state.p && state.p.gauge >= 100 && state.phase === "fight");
       if (ready !== lastReady) {
         lastReady = ready;
-        btn.classList.toggle("ready", ready);
+        specialBtnEl.classList.toggle("ready", ready);
       }
     }
-    const db = $("dodgeBtn");
-    if (db) {
-      const cd = !!(state.screen === "battle" && state.p && state.p.dodgeCd > 0 && state.phase === "fight");
+    if (dodgeBtnEl) {
+      const cd = !!(state.p && state.p.dodgeCd > 0 && state.phase === "fight");
       if (cd !== lastDodgeCd) {
         lastDodgeCd = cd;
-        db.classList.toggle("cd", cd);
+        dodgeBtnEl.classList.toggle("cd", cd);
       }
     }
   }
