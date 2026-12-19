@@ -92,8 +92,17 @@
       font-family: var(--font-ui);
       font-weight: 700;
       -webkit-font-smoothing: auto;
+      -webkit-text-size-adjust: 100%;
+      touch-action: manipulation;
+      overscroll-behavior: none;
     }
     button { font-family: inherit; font-weight: 700; color: inherit; cursor: pointer; }
+    /* Every control: no 300ms / double-tap-zoom delay on iOS, no callout on long press */
+    button, a, [role="button"], .fighter-card, .stage-card, .pr-card, .lang-btn, .toggle-btn, .admax-close {
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
+    }
+    button:disabled, [aria-disabled="true"] { cursor: default; }
     /* JikiTourai stays only on the big arcade display logos / titles; kanji/kana fall back to bundled ExtraBold */
     .logo-jp, .sh-en, .vs-mark, .result-banner { font-family: var(--font-display); }
     .logo-jp { -webkit-text-stroke: 1px currentColor; paint-order: stroke fill; }
@@ -111,8 +120,8 @@
     }
     /* short landscape phones use the full screen for battle (bounded below) */
     @media (orientation: landscape) and (max-height: 560px) { #app { max-width: none; } }
-    .screen { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; }
-    .screen.active { display: flex; }
+    .screen { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; visibility: hidden; pointer-events: none; }
+    .screen.active { display: flex; visibility: visible; pointer-events: auto; }
 
     /* ---------- generic buttons ---------- */
     .btn-primary {
@@ -173,9 +182,9 @@
       background: linear-gradient(180deg, rgba(10, 4, 26, .45) 0%, rgba(10, 4, 26, .72) 46%, rgba(10, 4, 26, .94) 100%);
     }
     .title-inner {
-      position: relative; z-index: 1; height: 100%; overflow-y: auto; width: 100%; max-width: 540px; margin: 0 auto;
+      position: relative; z-index: 1; height: 100%; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 540px; margin: 0 auto;
       display: flex; flex-direction: column; align-items: center;
-      padding: calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 14px);
+      padding: calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 22px);
     }
     .title-top { width: 100%; display: flex; justify-content: flex-end; }
     .lang-row { display: flex; gap: 6px; }
@@ -295,9 +304,9 @@
 
     /* ---------- select ---------- */
     .subscreen-inner {
-      height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px;
       width: 100%; max-width: 540px; margin: 0 auto;
-      padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px);
+      padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px);
     }
     .screen-head { text-align: center; padding: 2px 0 2px; }
     .sh-en { font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #ffe14d; text-shadow: 0 0 10px rgba(255, 190, 40, .6), 2px 2px 0 #451200; }
@@ -518,9 +527,9 @@
     /* ---------- result ---------- */
     #resultScreen { background: radial-gradient(circle at 50% 0%, rgba(255, 210, 63, .16), transparent 50%), #0b0518; }
     .result-inner {
-      height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; gap: 10px;
       width: 100%; max-width: 540px; margin: 0 auto;
-      padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 18px);
+      padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 26px);
     }
     .result-banner {
       font-size: clamp(24px, 7.5vw, 34px); font-weight: 900; letter-spacing: 1.5px; text-align: center; line-height: 1.15;
@@ -569,12 +578,13 @@
     /* ---------- modal (guide / pause) ---------- */
     .modal {
       position: absolute; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+      visibility: hidden; pointer-events: none;
       padding: max(10px, env(safe-area-inset-top)) 12px max(16px, calc(env(safe-area-inset-bottom) + 12px));
       background: rgba(5, 2, 15, .84); backdrop-filter: blur(3px);
     }
-    .modal.open { display: flex; }
+    .modal.open { display: flex; visibility: visible; pointer-events: auto; }
     .modal-card {
-      width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto;
+      width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
       background: linear-gradient(180deg, #241245 0%, #140a2c 100%);
       border: 2px solid rgba(255, 63, 164, .75); border-radius: 16px; padding: 14px;
       display: flex; flex-direction: column; gap: 10px;
@@ -1349,6 +1359,165 @@
     return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
   }
   const $ = (id) => document.getElementById(id);
+
+  /* ============================================================
+     TAP ACTIVATION — reliable presses on iOS Safari / WKWebView
+     ------------------------------------------------------------
+     Waiting for the native `click` alone loses taps on iPhone:
+       - the browser turns a slightly jittery tap into a scroll and
+         never fires `click` (WebKit cancels the pointer at ~10 px of
+         finger drift),
+       - a tap whose only job was to stop a moving scroll is swallowed,
+       - a quick second tap can be eaten by double-tap zoom.
+     So a control also activates on pointerup — or, when the browser
+     already cancelled the pointer for a scroll, on touchend — as long
+     as the finger stayed within a generous slop, the press was short,
+     the finger still rests on the control, and no scroll actually
+     happened. The native `click` that follows is de-duplicated against
+     that activation, so an action runs exactly once (never double-fires,
+     never drops a tap). Keyboard Enter/Space still arrives as a plain
+     `click` and works as before.
+  ============================================================ */
+  const TAP_SLOP = 16;         // px of finger drift that still counts as a tap
+  const TAP_MAX_MS = 800;      // a longer press is left to the native click
+  const TAP_DEDUPE_MS = 500;   // native click arriving within this window after an early tap is ignored
+  let lastTapEl = null, lastTapAt = 0;
+
+  function tapPoint(e) {
+    const t = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : null;
+    if (t && typeof t.clientX === "number") return { x: t.clientX, y: t.clientY, id: t.identifier };
+    if (typeof e.clientX === "number") return { x: e.clientX, y: e.clientY, id: e.pointerId };
+    return null;
+  }
+  function tapHit(el, x, y) {
+    const r = el.getBoundingClientRect();
+    const m = 14;
+    return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
+  }
+  function tapFiredRecently(el) {
+    return !!(el && el.__ntsfTapAt && (Date.now() - el.__ntsfTapAt) < TAP_DEDUPE_MS);
+  }
+  function tapMark(el) {
+    const now = Date.now();
+    try { el.__ntsfTapAt = now; } catch (e) {}
+    lastTapEl = el; lastTapAt = now;
+  }
+  function tapIsOff(el) {
+    return el.disabled === true || el.getAttribute("aria-disabled") === "true";
+  }
+  function findScroller(el) {
+    let n = el;
+    while (n && n !== document.body && n !== document.documentElement) {
+      const cs = getComputedStyle(n);
+      if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;
+      n = n.parentElement;
+    }
+    return null;
+  }
+
+  // Swallow the delayed compatibility click that arrives after we already handled that touch on
+  // pointerup/touchend. It can land on a different element once the screen changed (ghost click).
+  // Trusted clicks only; our own .click() calls pass straight through. A new touch clears the record,
+  // so a later tap's own click is never swallowed.
+  document.addEventListener("pointerdown", function () { lastTapEl = null; }, true);
+  document.addEventListener("touchstart", function () { lastTapEl = null; }, { capture: true, passive: true });
+  document.addEventListener("click", function (e) {
+    if (!e.isTrusted) return;
+    if (!lastTapEl || (Date.now() - lastTapAt) >= TAP_DEDUPE_MS) return;
+    if (e.target === lastTapEl || (lastTapEl.contains && lastTapEl.contains(e.target))) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
+  // Shared tap core. `target` receives the events, `resolveEl(e)` returns the control for that event
+  // (the element itself for onTap, or the closest matching card for onTapDelegate).
+  function bindTapCore(target, resolveEl, fire) {
+    if (!target) return;
+    let st = null;
+    // Pointer and Touch events use different ids (pointerId vs touch identifier) — compare like with like.
+    const sameId = (s, e, p) => {
+      if (e.changedTouches) return s.tid === undefined || p.id === undefined || s.tid === p.id;
+      return s.pid === undefined || p.id === undefined || s.pid === p.id;
+    };
+    const down = (e) => {
+      if (e.type === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.isPrimary === false) return;
+      const isTouch = e.type === "touchstart";
+      const el = resolveEl(e);
+      if (!el || tapIsOff(el)) return;
+      const p = tapPoint(e); if (!p) return;
+      if (isTouch && st && st.el === el && (Date.now() - st.t) < 120) {
+        // same gesture already started by pointerdown: remember the touch id, keep the pointer start
+        if (st.tid === undefined) st.tid = p.id;
+        return;
+      }
+      const sc = findScroller(el);
+      st = {
+        el: el, x: p.x, y: p.y, t: Date.now(),
+        pid: isTouch ? undefined : p.id,
+        tid: isTouch ? p.id : undefined,
+        sc: sc, stx: sc ? sc.scrollTop : 0
+      };
+    };
+    const move = (e) => {
+      if (!st) return;
+      const p = tapPoint(e); if (!p) return;
+      if (!sameId(st, e, p)) return;
+      if (Math.abs(p.x - st.x) > TAP_SLOP || Math.abs(p.y - st.y) > TAP_SLOP) st = null;
+    };
+    const finish = (e) => {
+      if (!st) return;
+      const p = tapPoint(e); if (!p) return;
+      if (!sameId(st, e, p)) return;
+      const s = st; st = null;
+      if (tapIsOff(s.el)) return;
+      if (Date.now() - s.t > TAP_MAX_MS) return;
+      // a real scroll inside the same container is not a tap
+      if (s.sc && Math.abs(s.sc.scrollTop - s.stx) > 2) return;
+      if (Math.abs(p.x - s.x) > TAP_SLOP || Math.abs(p.y - s.y) > TAP_SLOP) return;
+      if (!tapHit(s.el, p.x, p.y)) return;
+      tapMark(s.el);
+      fire(s.el, e);
+    };
+    const cancel = () => { st = null; };
+    // Pointer events (iOS 13+, Android, desktop). pointercancel is deliberately NOT clearing `st`:
+    // when WebKit/Blink turns a mildly jittery touch into a scroll it cancels the pointer, but the
+    // touch sequence still ends with touchend, where `finish` gets its last chance to fire the tap.
+    target.addEventListener("pointerdown", down, { passive: true });
+    target.addEventListener("pointermove", move, { passive: true });
+    target.addEventListener("pointerup", finish);
+    // Touch events: the fallback for the pointer-cancelled case, and the whole path on old browsers.
+    target.addEventListener("touchstart", down, { passive: true });
+    target.addEventListener("touchmove", move, { passive: true });
+    target.addEventListener("touchend", finish);
+    target.addEventListener("touchcancel", cancel);
+  }
+
+  function onTap(el, handler) {
+    if (!el) return;
+    bindTapCore(el, function () { return el; }, function (_el, e) { handler(e); });
+    el.addEventListener("click", function (e) {
+      if (tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      if (tapIsOff(el)) return;
+      handler(e);
+    });
+  }
+
+  // Same tap logic for dynamically rendered lists (fighter cards, stage cards, language buttons).
+  function onTapDelegate(root, selector, handler) {
+    if (!root) return;
+    const match = (e) => {
+      const t = e.target && e.target.closest ? e.target.closest(selector) : null;
+      return t && root.contains(t) ? t : null;
+    };
+    bindTapCore(root, match, function (el, e) { handler(el, e); });
+    root.addEventListener("click", function (e) {
+      const el = match(e); if (!el) return;
+      if (tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      if (tapIsOff(el)) return;
+      handler(el, e);
+    });
+  }
 
   /* ============================================================
      AUDIO
@@ -2132,6 +2301,7 @@
   }
 
   function startVS(stageIdx) {
+    stageIdx = Math.max(0, Math.min(2, stageIdx | 0));
     state.stage = stageIdx;
     const oppId = STAGES[stageIdx].opp;
     state.oppAlt = (oppId === state.player);
@@ -2180,6 +2350,7 @@
   function startBattle() {
     if (state.screen !== "vs") return;
     clearTimeout(vsTimer);
+    hideContinueBar();
     showScreen("battle");
     state.paused = false;
     state.roundsP = 0; state.roundsE = 0; state.roundNum = 1;
@@ -3437,6 +3608,12 @@
     document.querySelectorAll(".screen").forEach(function (el) {
       el.classList.toggle("active", el.id === name + "Screen");
     });
+    // Never let a modal or the CONTINUE bar linger in front of the new screen.
+    ["pauseModal", "guideModal", "howToOverlay", "stageSelectOverlay"].forEach(function (id) {
+      const m = $(id); if (m) m.classList.remove("open");
+    });
+    hideContinueBar();
+    if (name !== "battle") state.paused = false;
     resetInputs();
     if (name === "title" || name === "select") setBgm("bgm1.mp3", 0.6);
     else if (name === "vs" || name === "battle") setBgm(bgmName, 0.85);
@@ -3884,14 +4061,14 @@
     $("resButtons").innerHTML = html;
 
     const next = $("resNextBtn");
-    if (next) next.onclick = function () { setSelectedStage(s.stage + 1); startVS(s.stage + 1); };
+    if (next) onTap(next, function () { setSelectedStage(s.stage + 1); startVS(s.stage + 1); });
     const again = $("resAgainBtn");
-    if (again) again.onclick = function () { setSelectedStage(0); state.totalTime = 0; state.roundsWonTotal = 0; state.roundsLostTotal = 0; showScreen("select"); renderSelect(); };
+    if (again) onTap(again, function () { setSelectedStage(0); state.totalTime = 0; state.roundsWonTotal = 0; state.roundsLostTotal = 0; showScreen("select"); renderSelect(); });
     const retry = $("resRetryBtn");
-    if (retry) retry.onclick = function () { startVS(s.stage); };
+    if (retry) onTap(retry, function () { startVS(s.stage); });
     const resStage = $("resStageSelectBtn");
-    if (resStage) resStage.onclick = function () { openStageSelect("result"); };
-    $("resTitleBtn").onclick = function () { showScreen("title"); };
+    if (resStage) onTap(resStage, function () { openStageSelect("result"); });
+    onTap($("resTitleBtn"), function () { showScreen("title"); });
     $("ofuseResultLabel").textContent = t("ofuse");
     const adSlot = $("resultAdSlot");
     if (adSlot) adSlot.style.display = resultAdDismissed ? "none" : "flex";
@@ -4089,49 +4266,46 @@
   }
 
   /* ============================================================
-     EVENT WIRING
+     EVENT WIRING (all controls go through onTap / onTapDelegate)
   ============================================================ */
-  $("startBtn").addEventListener("click", function () {
+  onTap($("startBtn"), function () {
     unlockAudio();
     if (!hasSeenHowto()) openHowto("prestart");
     else startBtnTap();
   });
-  $("stageSelectBtn").addEventListener("click", function () { unlockAudio(); openStageSelect("title"); });
-  $("stageSelectCloseBtn").addEventListener("click", closeStageSelect);
-  $("stageSelectOverlay").addEventListener("click", function (e) { if (e.target === $("stageSelectOverlay")) closeStageSelect(); });
-  $("stageList").addEventListener("click", function (e) {
-    const card = e.target.closest(".stage-card");
-    if (!card || card.disabled) return;
+  onTap($("stageSelectBtn"), function () { unlockAudio(); openStageSelect("title"); });
+  onTap($("stageSelectCloseBtn"), closeStageSelect);
+  onTap($("stageSelectOverlay"), function (e) { if (e.target === $("stageSelectOverlay")) closeStageSelect(); });
+  onTapDelegate($("stageList"), ".stage-card", function (card) {
+    if (card.disabled) return;
     chooseStage(parseInt(card.dataset.stage, 10));
   });
-  $("howtoBtn").addEventListener("click", function () { unlockAudio(); openHowto("view"); });
-  $("selectHowtoBtn").addEventListener("click", function () { unlockAudio(); openHowto("view"); });
-  $("pauseHowtoBtn").addEventListener("click", function () { openHowto("view"); });
-  $("howtoCloseBtn").addEventListener("click", function () { closeHowto(true); });
-  $("howToOverlay").addEventListener("click", function (e) {
+  onTap($("howtoBtn"), function () { unlockAudio(); openHowto("view"); });
+  onTap($("selectHowtoBtn"), function () { unlockAudio(); openHowto("view"); });
+  onTap($("pauseHowtoBtn"), function () { openHowto("view"); });
+  onTap($("howtoCloseBtn"), function () { closeHowto(true); });
+  onTap($("howToOverlay"), function (e) {
     if (e.target === $("howToOverlay") && howtoMode !== "prestart") closeHowto(false);
   });
-  $("guideBtn").addEventListener("click", function () { unlockAudio(); openGuide(); });
-  $("guideCloseBtn").addEventListener("click", closeGuide);
-  $("guideModal").addEventListener("click", function (e) { if (e.target === $("guideModal")) closeGuide(); });
+  onTap($("guideBtn"), function () { unlockAudio(); openGuide(); });
+  onTap($("guideCloseBtn"), closeGuide);
+  onTap($("guideModal"), function (e) { if (e.target === $("guideModal")) closeGuide(); });
 
   bindXShare($("titleShareBtn"), buildTitleShareText);
   bindXShare($("resShareX"), function () { return buildShareText(state.resultKind === "defeat" ? "lose" : "win"); });
 
-  $("langRow").addEventListener("click", function (e) {
-    const b = e.target.closest(".lang-btn");
-    if (!b) return;
+  onTapDelegate($("langRow"), ".lang-btn", function (b) {
     unlockAudio();
     state.lang = b.dataset.lang;
     try { localStorage.setItem("ntsf_lang", state.lang); } catch (err) {}
     applyLang();
   });
 
-  $("backTitleBtn").addEventListener("click", function () {
+  onTap($("backTitleBtn"), function () {
     showScreen("title");
   });
 
-  $("continueBtn").addEventListener("click", function () {
+  onTap($("continueBtn"), function () {
     unlockAudio();
     setSelectedStage(Math.max(0, state.maxStage - 1));
     state.totalTime = 0;
@@ -4141,24 +4315,25 @@
     renderSelect();
   });
 
-  $("fighterCards").addEventListener("click", function (e) {
-    const card = e.target.closest("[data-f]");
-    if (!card) return;
+  onTapDelegate($("fighterCards"), "[data-f]", function (card) {
+    if (state.screen !== "select") return;
+    const fid = card.dataset.f;
+    if (!fid || !FIGHTERS[fid]) return;
     unlockAudio();
-    state.player = card.dataset.f;
+    state.player = fid;
     state.totalTime = 0;
     state.roundsWonTotal = 0;
     state.roundsLostTotal = 0;
     startVS(selectedStartStage);
   });
 
-  $("vsScreen").addEventListener("click", function () {
+  onTap($("vsScreen"), function () {
     if (state.screen === "vs") startBattle();
   });
 
-  $("pauseBtn").addEventListener("click", function () { unlockAudio(); openPause(); });
-  $("pauseResumeBtn").addEventListener("click", function () { closePause(true); });
-  $("pauseRestartBtn").addEventListener("click", function () {
+  onTap($("pauseBtn"), function () { unlockAudio(); openPause(); });
+  onTap($("pauseResumeBtn"), function () { closePause(true); });
+  onTap($("pauseRestartBtn"), function () {
     closePause(true);
     restartMatch();
   });
@@ -4169,37 +4344,37 @@
     applyBgmVol();
     const vv = $("pauseVolumeVal"); if (vv) vv.textContent = v + "%";
   });
-  $("pauseVibrateBtn").addEventListener("click", function () {
+  onTap($("pauseVibrateBtn"), function () {
     state.vibrate = !state.vibrate;
     try { localStorage.setItem("ntsf_vibrate", state.vibrate ? "1" : "0"); } catch (err) {}
     updatePauseUI();
     if (state.vibrate) buzz(20);
   });
-  $("pauseFlashBtn").addEventListener("click", function () {
+  onTap($("pauseFlashBtn"), function () {
     state.reduceFlash = !state.reduceFlash;
     try { localStorage.setItem("ntsf_reduce_flash", state.reduceFlash ? "1" : "0"); } catch (err) {}
     updatePauseUI();
   });
 
-  $("resCopyLinkBtn").addEventListener("click", function () { copyGameLink(); });
-  $("resCardSaveBtn").addEventListener("click", function () { saveResultCard(); });
-  $("resultAdClose").addEventListener("click", function (e) {
+  onTap($("resCopyLinkBtn"), function () { copyGameLink(); });
+  onTap($("resCardSaveBtn"), function () { saveResultCard(); });
+  onTap($("resultAdClose"), function (e) {
     e.preventDefault();
     e.stopPropagation();
     resultAdDismissed = true;
     const slot = $("resultAdSlot");
     if (slot) slot.style.display = "none";
   });
-  $("pauseTitleBtn").addEventListener("click", function () {
+  onTap($("pauseTitleBtn"), function () {
     $("pauseModal").classList.remove("open");
     state.paused = false;
     showScreen("title");
   });
 
-  $("continueYesBtn").addEventListener("click", function () {
+  onTap($("continueYesBtn"), function () {
     if (state.phase === "continue") retryMatch();
   });
-  $("continueNoBtn").addEventListener("click", function () {
+  onTap($("continueNoBtn"), function () {
     if (state.phase === "continue") { hideContinueBar(); goResult("defeat"); }
   });
 
