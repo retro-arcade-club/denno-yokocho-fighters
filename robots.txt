@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://retro-arcade-club.github.io/denno-yokocho-fighters/sitemap.xml
