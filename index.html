@@ -417,21 +417,23 @@
     .pad { display: grid; gap: 6px; }
     .pad-left {
       grid-template-columns: repeat(3, var(--padbtn));
-      grid-template-rows: repeat(2, var(--padbtn));
-      grid-template-areas: ". up ." "left guard right";
-      --padbtn: clamp(50px, 15.6vw, 70px);
+      grid-template-rows: repeat(3, var(--padbtn));
+      grid-template-areas: ". up ." "left guard right" ". down .";
+      --padbtn: clamp(46px, 14.4vw, 66px);
     }
     .pad-right {
       grid-template-columns: repeat(2, var(--actbtn));
-      grid-template-rows: 56px var(--actbtn);
-      grid-template-areas: "sp sp" "punch kick";
-      --actbtn: clamp(64px, 19.5vw, 88px);
+      grid-template-rows: 48px 42px var(--actbtn);
+      grid-template-areas: "sp sp" "dodge dodge" "punch kick";
+      --actbtn: clamp(62px, 19vw, 88px);
     }
     .pad-left .up { grid-area: up; }
     .pad-left .left { grid-area: left; }
     .pad-left .guard { grid-area: guard; }
     .pad-left .right { grid-area: right; }
+    .pad-left .down { grid-area: down; }
     .pad-right .special { grid-area: sp; }
+    .pad-right .dodge { grid-area: dodge; }
     .pad-right .punch { grid-area: punch; }
     .pad-right .kick { grid-area: kick; }
     .ctrl {
@@ -448,6 +450,10 @@
     .ctrl.kick { background: linear-gradient(180deg, #ffd23f 0%, #e07b00 100%); border-color: #fff2b0; color: #3a1600; }
     .ctrl.special { background: linear-gradient(180deg, #ff4fb0 0%, #7a2bd6 100%); border-color: #ffc4ec; flex-direction: row; gap: 5px; font-size: 20px; box-shadow: 0 4px 0 rgba(0, 0, 0, .5), 0 0 14px rgba(255, 63, 164, .35); }
     .ctrl.special span { margin-top: 0; font-size: 11px; }
+    .ctrl.dodge { background: linear-gradient(180deg, #5fe3ff 0%, #1c6fd6 100%); border-color: #d4fbff; color: #04203a; flex-direction: row; gap: 5px; font-size: 17px; box-shadow: 0 4px 0 rgba(0, 0, 0, .5), 0 0 12px rgba(95, 227, 255, .35); }
+    .ctrl.dodge span { margin-top: 0; font-size: 11px; letter-spacing: .5px; }
+    .ctrl.dodge.cd { opacity: .45; filter: saturate(.45); }
+    .ctrl.down { font-size: 18px; }
     .ctrl.ready { animation: spReady .5s ease-in-out infinite alternate; border-color: #fff; }
     @keyframes spReady {
       from { box-shadow: 0 4px 0 rgba(0, 0, 0, .5), 0 0 10px rgba(255, 220, 80, .5); filter: brightness(1); }
@@ -474,8 +480,8 @@
       .pause-btn { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; opacity: .72; background: rgba(12, 6, 30, .75); }
       .pads { position: absolute; inset: 0; display: block; pointer-events: none; }
       .pad { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); pointer-events: auto; }
-      .pad-left { left: max(10px, calc(50% - 390px), env(safe-area-inset-left)); --padbtn: 52px; }
-      .pad-right { right: max(10px, calc(50% - 390px), env(safe-area-inset-right)); --actbtn: 60px; grid-template-rows: 46px var(--actbtn); }
+      .pad-left { left: max(10px, calc(50% - 390px), env(safe-area-inset-left)); --padbtn: 50px; }
+      .pad-right { right: max(10px, calc(50% - 390px), env(safe-area-inset-right)); --actbtn: 60px; grid-template-rows: 40px 34px var(--actbtn); }
       .ctrl { opacity: .86; }
       .continue-bar { bottom: 8px; }
 
@@ -593,8 +599,19 @@
     .modal-title { margin: 0; font-size: 22px; font-weight: 800; text-align: center; color: #fff; text-shadow: 0 0 10px rgba(255, 63, 164, .65); }
     .modal-sub { margin: -6px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; }
     .modal-close { width: 100%; margin-top: 2px; }
-    .pause-card { max-width: 320px; }
+    .pause-card { max-width: 340px; gap: 8px; overflow: hidden; }
     .pause-card .btn-primary, .pause-card .btn-ghost { width: 100%; }
+    .pause-resume { flex: 0 0 auto; }
+    /* Modals with a long body: the body scrolls inside, the close/OK button is ALWAYS pinned and visible */
+    .pause-scroll, .guide-scroll, .stage-scroll {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      display: flex; flex-direction: column; padding: 0 2px 2px;
+    }
+    .pause-scroll { gap: 10px; }
+    .guide-modal-card { max-width: 440px; gap: 9px; overflow: hidden; }
+    .guide-scroll { gap: 10px; }
+    .guide-modal-card .modal-close { flex: 0 0 auto; }
+    .stage-select-card .modal-close { flex: 0 0 auto; }
     .guide-card {
       display: flex; gap: 10px; padding: 9px; border-radius: 12px;
       background: rgba(12, 6, 30, .66); border: 1px solid rgba(170, 130, 255, .38); align-items: flex-start;
@@ -634,6 +651,8 @@
     .howto-ico.punch { background: linear-gradient(180deg, #ff7a45 0%, #d92f2f 100%); }
     .howto-ico.kick { background: linear-gradient(180deg, #ffd23f 0%, #e07b00 100%); }
     .howto-ico.special { background: linear-gradient(180deg, #ff4fb0 0%, #7a2bd6 100%); }
+    .howto-ico.dodge { background: linear-gradient(180deg, #5fe3ff 0%, #1c6fd6 100%); color: #04203a; }
+    .howto-ico.crouch { background: linear-gradient(180deg, #a495ff 0%, #4a2fa8 100%); }
     .howto-txt { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.4; color: #f2eaff; }
     .howto-win {
       padding: 9px 11px; border-radius: 12px; background: rgba(255, 210, 63, .1);
@@ -664,7 +683,8 @@
 
     /* ---------- stage select ---------- */
     #stageSelectOverlay { z-index: 65; }
-    .stage-select-card { max-width: 430px; gap: 9px; }
+    .stage-select-card { max-width: 430px; gap: 9px; overflow: hidden; }
+    .stage-scroll { gap: 9px; }
     .stage-list { display: flex; flex-direction: column; gap: 9px; }
     .stage-card {
       position: relative; display: block; width: 100%; padding: 0; overflow: hidden;
@@ -883,9 +903,11 @@
           <button class="ctrl dir left" data-k="left" type="button" aria-label="LEFT">◀</button>
           <button class="ctrl guard" data-k="guard" type="button" aria-label="GUARD">🛡️</button>
           <button class="ctrl dir right" data-k="right" type="button" aria-label="RIGHT">▶</button>
+          <button class="ctrl dir down" data-k="down" type="button" aria-label="CROUCH">▼</button>
         </div>
         <div class="pad pad-right">
           <button class="ctrl special" data-k="special" id="specialBtn" type="button">⚡<span data-i18n="btnSpecial">必殺技</span></button>
+          <button class="ctrl dodge" data-k="dodge" id="dodgeBtn" type="button" aria-label="DODGE">💨<span data-i18n="btnDodge">避け</span></button>
           <button class="ctrl punch" data-k="punch" type="button">👊<span data-i18n="btnPunch">パンチ</span></button>
           <button class="ctrl kick" data-k="kick" type="button">🦵<span data-i18n="btnKick">キック</span></button>
         </div>
@@ -936,21 +958,25 @@
   <!-- ================= STAGE SELECT MODAL ================= -->
   <div class="modal" id="stageSelectOverlay">
     <div class="modal-card stage-select-card">
-      <h2 class="modal-title" data-i18n="stageSelectTitle">🗺️ ステージ選択</h2>
-      <p class="modal-sub" data-i18n="stageSelectSub">クリアしたステージに自由に挑戦</p>
-      <div id="stageList" class="stage-list"></div>
+      <div class="stage-scroll">
+        <h2 class="modal-title" data-i18n="stageSelectTitle">🗺️ ステージ選択</h2>
+        <p class="modal-sub" data-i18n="stageSelectSub">クリアしたステージに自由に挑戦</p>
+        <div id="stageList" class="stage-list"></div>
+      </div>
       <button id="stageSelectCloseBtn" class="btn-ghost modal-close" type="button" data-i18n="close">とじる</button>
     </div>
   </div>
 
   <!-- ================= GUIDE MODAL ================= -->
   <div class="modal" id="guideModal">
-    <div class="modal-card">
-      <h2 class="modal-title" data-i18n="guideTitle">📖 ファイター図鑑</h2>
-      <p class="modal-sub" data-i18n="guideSub">3人のファイターの能力と必殺技</p>
-      <!-- replaceable PR slot: near the TOP of the fighter guide -->
-      <div id="guidePrSlot" class="pr-slot guide-pr"></div>
-      <div id="guideList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div class="modal-card guide-modal-card">
+      <div class="guide-scroll">
+        <h2 class="modal-title" data-i18n="guideTitle">📖 ファイター図鑑</h2>
+        <p class="modal-sub" data-i18n="guideSub">3人のファイターの能力と必殺技</p>
+        <!-- replaceable PR slot: near the TOP of the fighter guide -->
+        <div id="guidePrSlot" class="pr-slot guide-pr"></div>
+        <div id="guideList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
       <button id="guideCloseBtn" class="btn-ghost modal-close" type="button" data-i18n="close">とじる</button>
     </div>
   </div>
@@ -958,33 +984,35 @@
   <!-- ================= PAUSE MODAL ================= -->
   <div class="modal" id="pauseModal">
     <div class="modal-card pause-card">
-      <h2 class="modal-title" data-i18n="pauseTitle">⏸ PAUSE</h2>
-      <button id="pauseResumeBtn" class="btn-primary" type="button" data-i18n="resume">再開</button>
-      <button id="pauseRestartBtn" class="btn-ghost" type="button">🔄 <span data-i18n="restart">再スタート</span></button>
-      <div class="pause-settings">
-        <label class="pause-row" for="pauseVolume">
-          <span class="pause-row-label" data-i18n="volumeLabel">🔊 音量</span>
-          <span class="pause-vol-wrap">
-            <input id="pauseVolume" type="range" min="0" max="100" step="5" value="100" aria-label="Volume">
-            <span id="pauseVolumeVal">100%</span>
-          </span>
-        </label>
-        <div class="pause-row">
-          <span class="pause-row-label" data-i18n="vibrateLabel">📳 振動</span>
-          <button id="pauseVibrateBtn" class="toggle-btn on" type="button" aria-pressed="true">ON</button>
+      <div class="pause-scroll">
+        <h2 class="modal-title" data-i18n="pauseTitle">⏸ PAUSE</h2>
+        <button id="pauseRestartBtn" class="btn-ghost" type="button">🔄 <span data-i18n="restart">再スタート</span></button>
+        <div class="pause-settings">
+          <label class="pause-row" for="pauseVolume">
+            <span class="pause-row-label" data-i18n="volumeLabel">🔊 音量</span>
+            <span class="pause-vol-wrap">
+              <input id="pauseVolume" type="range" min="0" max="100" step="5" value="100" aria-label="Volume">
+              <span id="pauseVolumeVal">100%</span>
+            </span>
+          </label>
+          <div class="pause-row">
+            <span class="pause-row-label" data-i18n="vibrateLabel">📳 振動</span>
+            <button id="pauseVibrateBtn" class="toggle-btn on" type="button" aria-pressed="true">ON</button>
+          </div>
+          <div class="pause-row">
+            <span class="pause-row-label" data-i18n="reduceFlashLabel">⚡ 画面フラッシュ軽減</span>
+            <button id="pauseFlashBtn" class="toggle-btn" type="button" aria-pressed="false">OFF</button>
+          </div>
         </div>
-        <div class="pause-row">
-          <span class="pause-row-label" data-i18n="reduceFlashLabel">⚡ 画面フラッシュ軽減</span>
-          <button id="pauseFlashBtn" class="toggle-btn" type="button" aria-pressed="false">OFF</button>
-        </div>
+        <button id="pauseHowtoBtn" class="btn-ghost" type="button" data-i18n="howtoBtn">❓ 遊び方</button>
+        <button id="pauseTitleBtn" class="btn-ghost" type="button" data-i18n="backTitle">🏠 タイトルへ</button>
+        <a class="ofuse-btn subtle" href="https://ofuse.me/1fb5df0a" target="_blank" rel="noopener noreferrer">
+          <span class="ofuse-ico" aria-hidden="true">☕</span>
+          <span class="ofuse-label" data-i18n="ofuse">制作者を応援する</span>
+          <span class="ofuse-badge">OFUSE</span>
+        </a>
       </div>
-      <button id="pauseHowtoBtn" class="btn-ghost" type="button" data-i18n="howtoBtn">❓ 遊び方</button>
-      <button id="pauseTitleBtn" class="btn-ghost" type="button" data-i18n="backTitle">🏠 タイトルへ</button>
-      <a class="ofuse-btn subtle" href="https://ofuse.me/1fb5df0a" target="_blank" rel="noopener noreferrer">
-        <span class="ofuse-ico" aria-hidden="true">☕</span>
-        <span class="ofuse-label" data-i18n="ofuse">制作者を応援する</span>
-        <span class="ofuse-badge">OFUSE</span>
-      </a>
+      <button id="pauseResumeBtn" class="btn-primary pause-resume" type="button" data-i18n="resume">再開</button>
     </div>
   </div>
 
@@ -1179,7 +1207,7 @@
       cardSaved: "結果カードを保存しました", cardSaveFail: "結果カードを保存できませんでした", resCombo: "最大コンボ", copyHint: "長押しでリンクをコピーできます",
       continueFrom: "▶ つづきから STAGE{n}", restart: "再スタート", pauseTitle: "⏸ PAUSE",
       volumeLabel: "🔊 音量", vibrateLabel: "📳 振動", reduceFlashLabel: "⚡ 画面フラッシュ軽減", onTxt: "ON", offTxt: "OFF",
-      hintMove: "移動", hintPunch: "パンチ", hintKick: "キック", hintSpecial: "必殺技", hintGuard: "ガード",
+      hintMove: "移動", hintPunch: "パンチ", hintKick: "キック", hintSpecial: "必殺技", hintGuard: "ガード", hintDodge: "避け",
       guardCrushTxt: "ガードクラッシュ!", cardHp: "残りHP", cardCombo: "最大コンボ", cardRound: "ラウンド",
       cardClear: "STAGE CLEAR!", cardVictory: "ALL STAGES CLEAR!", cardLose: "GAME OVER", cardFinalBoss: "最終ボス",
       selectTitle: "SELECT YOUR FIGHTER", selectSub: "ファイターを選べ", back: "◀ タイトルへ",
@@ -1189,8 +1217,9 @@
       stageSelect: "🗺️ ステージ選択", stageSelectTitle: "🗺️ ステージ選択", stageSelectSub: "クリアしたステージに自由に挑戦",
       stageStatusClear: "✅ クリア済み", stageStatusUnlocked: "▶ 挑戦可能", stageStatusLocked: "🔒 ロック中",
       stageOppLabel: "対戦相手",
-      btnPunch: "パンチ", btnKick: "キック", btnSpecial: "必殺技",
-      deckHint: "J:パンチ ・ K:キック ・ L:必殺技 ・ S/↓:ガード ・ 矢印:移動",
+      btnPunch: "パンチ", btnKick: "キック", btnSpecial: "必殺技", btnDodge: "避け",
+      dodgeTxt: "DODGE!", lowTxt: "下段!",
+      deckHint: "J:パンチ ・ K:キック ・ L:必殺技 ・ Shift:避け ・ G:ガード ・ S/↓:しゃがみ",
       deckTip: "⚡ ゲージMAXで必殺技！ガードでダメージ軽減",
       maxGauge: "⚡MAX",
       fightTxt: "FIGHT!", koTxt: "K.O.!", timeUpTxt: "TIME UP", drawTxt: "DRAW",
@@ -1205,9 +1234,10 @@
       howtoBtn: "❓ 遊び方", howtoTitle: "❓ 遊び方", howtoSub: "操作はかんたん！2本先取の3本勝負",
       howtoMove: "前後に移動する", howtoJump: "ジャンプ（空中でパンチ／キック＝飛び蹴り）", howtoGuard: "ガード（通常技のダメージを大幅に軽減）",
       howtoPunch: "パンチ（すばやい一撃）", howtoKick: "キック（リーチが長く高ダメージ）", howtoSpecial: "必殺技（ゲージMAXで発動！）",
-      howtoGuardNote: "🛡️ 必殺技はガードしても削りダメージ＋ガードクラッシュ！通常技のガードはダメージわずか。ガードキーは S／↓／Shift。",
+      howtoDodge: "避け（無敵ステップ。約0.3秒攻撃をかわす）", howtoRun: "➡︎ ダブルタップでダッシュ（押している間は速く走る）", howtoCrouch: "▼ しゃがみ（高い弾をかわす）＋キックでしゃがみキック（下段・ガード不能）",
+      howtoGuardNote: "🛡️ 必殺技はガードしても削りダメージ＋ガードクラッシュ！通常技のガードはダメージわずか。ガードキーは G。▼しゃがみ中は高い弾が頭の上を通り過ぎ、キックで下段のしゃがみキックが出る。",
       howtoWinTitle: "🏆 勝ち方", howtoWinDesc: "2本先取の3本勝負、制限時間は60秒。相手のHPを0にするか、時間切れでHPが多いほうの勝ち！全3ステージ。",
-      howtoKeys: "⌨️ キーボード：WASD／矢印キーで移動、J＝パンチ、K＝キック、L＝必殺技、S／↓／Shift＝ガード",
+      howtoKeys: "⌨️ キーボード：WASD／矢印キーで移動（前をダブルタップでダッシュ）、W／↑＝ジャンプ、S／↓＝しゃがみ、J＝パンチ、K＝キック（しゃがみ中でしゃがみキック）、L＝必殺技、Shift＝避け、G＝ガード",
       howtoOk: "とじる", howtoStart: "バトルへ！"
     },
     ko: {
@@ -1218,7 +1248,7 @@
       cardSaved: "결과 카드를 저장했습니다", cardSaveFail: "결과 카드를 저장할 수 없습니다", resCombo: "최대 콤보", copyHint: "길게 눌러 링크를 복사할 수 있습니다",
       continueFrom: "▶ 이어서 STAGE{n}", restart: "다시 시작", pauseTitle: "⏸ 일시정지",
       volumeLabel: "🔊 볼륨", vibrateLabel: "📳 진동", reduceFlashLabel: "⚡ 화면 플래시 줄이기", onTxt: "ON", offTxt: "OFF",
-      hintMove: "이동", hintPunch: "펀치", hintKick: "킥", hintSpecial: "필살기", hintGuard: "가드",
+      hintMove: "이동", hintPunch: "펀치", hintKick: "킥", hintSpecial: "필살기", hintGuard: "가드", hintDodge: "회피",
       guardCrushTxt: "가드 크러시!", cardHp: "남은 HP", cardCombo: "최대 콤보", cardRound: "라운드",
       cardClear: "STAGE CLEAR!", cardVictory: "ALL STAGES CLEAR!", cardLose: "GAME OVER", cardFinalBoss: "최종 보스",
       selectTitle: "SELECT YOUR FIGHTER", selectSub: "파이터를 선택하세요", back: "◀ 타이틀로",
@@ -1228,8 +1258,9 @@
       stageSelect: "🗺️ 스테이지 선택", stageSelectTitle: "🗺️ 스테이지 선택", stageSelectSub: "클리어한 스테이지에 자유롭게 도전",
       stageStatusClear: "✅ 클리어", stageStatusUnlocked: "▶ 도전 가능", stageStatusLocked: "🔒 잠김",
       stageOppLabel: "대전 상대",
-      btnPunch: "펀치", btnKick: "킥", btnSpecial: "필살기",
-      deckHint: "J:펀치 ・ K:킥 ・ L:필살기 ・ S/↓:가드 ・ 방향키:이동",
+      btnPunch: "펀치", btnKick: "킥", btnSpecial: "필살기", btnDodge: "회피",
+      dodgeTxt: "DODGE!", lowTxt: "하단!",
+      deckHint: "J:펀치 ・ K:킥 ・ L:필살기 ・ Shift:회피 ・ G:가드 ・ S/↓:숙이기",
       deckTip: "⚡ 게이지 MAX로 필살기! 가드로 피해 경감",
       maxGauge: "⚡MAX",
       fightTxt: "FIGHT!", koTxt: "K.O.!", timeUpTxt: "TIME UP", drawTxt: "DRAW",
@@ -1244,9 +1275,10 @@
       howtoBtn: "❓ 플레이 방법", howtoTitle: "❓ 플레이 방법", howtoSub: "조작은 간단! 3판 2선승 배틀",
       howtoMove: "앞뒤로 이동", howtoJump: "점프 (공중에서 펀치/킥 = 점프킥)", howtoGuard: "가드 (일반 기술 피해를 크게 줄임)",
       howtoPunch: "펀치 (빠른 한 방)", howtoKick: "킥 (사거리가 길고 데미지 높음)", howtoSpecial: "필살기 (게이지 MAX로 발동!)",
-      howtoGuardNote: "🛡️ 필살기는 가드해도 깎기 피해＋가드 크러시! 일반 기술 가드는 피해가 적음. 가드 키는 S／↓／Shift.",
+      howtoDodge: "회피 (무적 스텝. 약 0.3초 공격을 피한다)", howtoRun: "➡︎ 두 번 탭으로 대시 (누르는 동안 빠르게 달린다)", howtoCrouch: "▼ 숙이기 (높은 탄을 피한다)＋킥으로 하단 숙임 킥 (가드 불가)",
+      howtoGuardNote: "🛡️ 필살기는 가드해도 깎기 피해＋가드 크러시! 일반 기술 가드는 피해가 적음. 가드 키는 G. ▼숙이기 중에는 높은 탄이 머리 위로 지나가고, 킥으로 하단 숙임 킥이 나온다.",
       howtoWinTitle: "🏆 승리 조건", howtoWinDesc: "3판 2선승제, 제한 시간 60초. 상대 HP를 0으로 만들거나 시간 종료 시 HP가 많은 쪽이 승리! 스테이지는 총 3개.",
-      howtoKeys: "⌨️ 키보드: WASD/방향키 이동, J=펀치, K=킥, L=필살기, S/↓/Shift=가드",
+      howtoKeys: "⌨️ 키보드: WASD/방향키 이동 (앞 방향 두 번 탭으로 대시), W/↑=점프, S/↓=숙이기, J=펀치, K=킥 (숙이기 중 하단 숙임 킥), L=필살기, Shift=회피, G=가드",
       howtoOk: "닫기", howtoStart: "배틀 시작!"
     },
     en: {
@@ -1257,7 +1289,7 @@
       cardSaved: "Result card saved", cardSaveFail: "Could not save the result card", resCombo: "MAX COMBO", copyHint: "Press and hold to copy the link",
       continueFrom: "▶ Continue STAGE {n}", restart: "Restart", pauseTitle: "⏸ PAUSED",
       volumeLabel: "🔊 Volume", vibrateLabel: "📳 Vibration", reduceFlashLabel: "⚡ Reduce flash", onTxt: "ON", offTxt: "OFF",
-      hintMove: "MOVE", hintPunch: "PUNCH", hintKick: "KICK", hintSpecial: "SPECIAL", hintGuard: "GUARD",
+      hintMove: "MOVE", hintPunch: "PUNCH", hintKick: "KICK", hintSpecial: "SPECIAL", hintGuard: "GUARD", hintDodge: "DODGE",
       guardCrushTxt: "GUARD CRUSH!", cardHp: "HP LEFT", cardCombo: "MAX COMBO", cardRound: "ROUNDS",
       cardClear: "STAGE CLEAR!", cardVictory: "ALL STAGES CLEAR!", cardLose: "GAME OVER", cardFinalBoss: "Final Boss",
       selectTitle: "SELECT YOUR FIGHTER", selectSub: "Choose your fighter", back: "◀ Back to title",
@@ -1267,8 +1299,9 @@
       stageSelect: "🗺️ STAGE SELECT", stageSelectTitle: "🗺️ STAGE SELECT", stageSelectSub: "Replay any stage you have unlocked",
       stageStatusClear: "✅ CLEAR", stageStatusUnlocked: "▶ UNLOCKED", stageStatusLocked: "🔒 LOCKED",
       stageOppLabel: "VS",
-      btnPunch: "PUNCH", btnKick: "KICK", btnSpecial: "SPECIAL",
-      deckHint: "J:Punch · K:Kick · L:Special · S/↓:Guard · Arrows:Move",
+      btnPunch: "PUNCH", btnKick: "KICK", btnSpecial: "SPECIAL", btnDodge: "DODGE",
+      dodgeTxt: "DODGE!", lowTxt: "LOW!",
+      deckHint: "J:Punch · K:Kick · L:Special · Shift:Dodge · G:Guard · S/↓:Crouch",
       deckTip: "⚡ Special at MAX gauge! Guard cuts damage",
       maxGauge: "⚡MAX",
       fightTxt: "FIGHT!", koTxt: "K.O.!", timeUpTxt: "TIME UP", drawTxt: "DRAW",
@@ -1283,9 +1316,10 @@
       howtoBtn: "❓ How to Play", howtoTitle: "❓ How to Play", howtoSub: "Easy controls · Best of 3 rounds",
       howtoMove: "Move left / right", howtoJump: "Jump (punch/kick in the air = jump kick)", howtoGuard: "Guard (greatly cuts normal attack damage)",
       howtoPunch: "Punch (fast strike)", howtoKick: "Kick (long reach, heavy damage)", howtoSpecial: "Special move (fires at MAX gauge!)",
-      howtoGuardNote: "🛡️ Specials still chip through guard and cause GUARD CRUSH! Normal attacks barely hurt a guard. Guard key: S / ↓ / Shift.",
+      howtoDodge: "Dodge (invincible step — evades attacks for ~0.3s)", howtoRun: "Double-tap ➡︎ to dash/run (faster while held)", howtoCrouch: "▼ Crouch (ducks under high projectiles) + Kick = Low Sweep (hits low, breaks guard)",
+      howtoGuardNote: "🛡️ Specials still chip through guard and cause GUARD CRUSH! Normal attacks barely hurt a guard. Guard key: G. While crouching (▼), high projectiles pass overhead and Kick fires the low Crouch Kick.",
       howtoWinTitle: "🏆 How to win", howtoWinDesc: "Best of 3 rounds, 60-second timer. KO your opponent or have more HP when time runs out to win the round. 3 stages in total!",
-      howtoKeys: "⌨️ Keyboard: WASD / arrows to move, J = Punch, K = Kick, L = Special, S / ↓ / Shift = Guard",
+      howtoKeys: "⌨️ Keyboard: WASD / arrows to move (double-tap forward to dash), W / ↑ = Jump, S / ↓ = Crouch, J = Punch, K = Kick (Crouch Kick while crouching), L = Special, Shift = Dodge, G = Guard",
       howtoOk: "Close", howtoStart: "FIGHT!"
     }
   };
@@ -1381,7 +1415,8 @@
   const TAP_SLOP = 16;         // px of finger drift that still counts as a tap
   const TAP_MAX_MS = 800;      // a longer press is left to the native click
   const TAP_DEDUPE_MS = 500;   // native click arriving within this window after an early tap is ignored
-  let lastTapEl = null, lastTapAt = 0;
+  const TAP_SCROLL_TOL = 4;    // px of scrollTop drift still treated as no scroll (iOS fractional scrollTop)
+  let recentTapEl = null, recentTapAt = 0;
 
   function tapPoint(e) {
     const t = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : null;
@@ -1400,7 +1435,7 @@
   function tapMark(el) {
     const now = Date.now();
     try { el.__ntsfTapAt = now; } catch (e) {}
-    lastTapEl = el; lastTapAt = now;
+    recentTapEl = el; recentTapAt = now;
   }
   function tapIsOff(el) {
     return el.disabled === true || el.getAttribute("aria-disabled") === "true";
@@ -1414,17 +1449,33 @@
     }
     return null;
   }
+  // A delayed compatibility click that belongs to an earlier, already-handled tap and lands on
+  // a DIFFERENT element after the screen/modal changed (ghost click).
+  function tapLooksLikeGhost(e) {
+    if (!recentTapEl) return false;
+    if ((Date.now() - recentTapAt) >= TAP_DEDUPE_MS) return false;
+    const t = e.target;
+    if (!t) return false;
+    if (t === recentTapEl) return false;
+    if (recentTapEl.contains && recentTapEl.contains(t)) return false;
+    if (t.contains && t.contains(recentTapEl)) return false;
+    return true;
+  }
 
-  // Swallow the delayed compatibility click that arrives after we already handled that touch on
-  // pointerup/touchend. It can land on a different element once the screen changed (ghost click).
-  // Trusted clicks only; our own .click() calls pass straight through. A new touch clears the record,
-  // so a later tap's own click is never swallowed.
-  document.addEventListener("pointerdown", function () { lastTapEl = null; }, true);
-  document.addEventListener("touchstart", function () { lastTapEl = null; }, { capture: true, passive: true });
+  // A fresh press or key always starts a new interaction: forget the last handled tap so its
+  // follow-up click is never mistaken for a ghost.
+  document.addEventListener("pointerdown", function () { recentTapEl = null; }, true);
+  document.addEventListener("touchstart", function () { recentTapEl = null; }, { capture: true, passive: true });
+  document.addEventListener("keydown", function () { recentTapEl = null; }, true);
+
+  // Ghost-click guard for plain native links (share / OFUSE / partner links). Controls wired
+  // through onTap()/onTapDelegate() are marked data-tapbound and do their OWN per-element guard,
+  // so a genuine click on any button is never swallowed here.
   document.addEventListener("click", function (e) {
     if (!e.isTrusted) return;
-    if (!lastTapEl || (Date.now() - lastTapAt) >= TAP_DEDUPE_MS) return;
-    if (e.target === lastTapEl || (lastTapEl.contains && lastTapEl.contains(e.target))) return;
+    const t = e.target;
+    if (t && t.closest && t.closest("[data-tapbound]")) return;
+    if (!tapLooksLikeGhost(e)) return;
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
   }, true);
@@ -1433,6 +1484,7 @@
   // (the element itself for onTap, or the closest matching card for onTapDelegate).
   function bindTapCore(target, resolveEl, fire) {
     if (!target) return;
+    try { target.setAttribute("data-tapbound", "1"); } catch (e) {}
     let st = null;
     // Pointer and Touch events use different ids (pointerId vs touch identifier) — compare like with like.
     const sameId = (s, e, p) => {
@@ -1466,16 +1518,19 @@
       if (Math.abs(p.x - st.x) > TAP_SLOP || Math.abs(p.y - st.y) > TAP_SLOP) st = null;
     };
     const finish = (e) => {
+      // a control nested inside an onTap root (button inside a modal backdrop) already handled this gesture
+      if (e.__ntsfTapHandled) return;
       if (!st) return;
       const p = tapPoint(e); if (!p) return;
       if (!sameId(st, e, p)) return;
       const s = st; st = null;
       if (tapIsOff(s.el)) return;
       if (Date.now() - s.t > TAP_MAX_MS) return;
-      // a real scroll inside the same container is not a tap
-      if (s.sc && Math.abs(s.sc.scrollTop - s.stx) > 2) return;
+      // a real scroll inside the same container is not a tap (small tolerance for fractional scrollTop)
+      if (s.sc && Math.abs(s.sc.scrollTop - s.stx) > TAP_SCROLL_TOL) return;
       if (Math.abs(p.x - s.x) > TAP_SLOP || Math.abs(p.y - s.y) > TAP_SLOP) return;
       if (!tapHit(s.el, p.x, p.y)) return;
+      try { e.__ntsfTapHandled = true; } catch (err) {}
       tapMark(s.el);
       fire(s.el, e);
     };
@@ -1497,7 +1552,9 @@
     if (!el) return;
     bindTapCore(el, function () { return el; }, function (_el, e) { handler(e); });
     el.addEventListener("click", function (e) {
-      if (tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      // only swallow the native click when THIS exact control already handled this tap
+      if (e.isTrusted && tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      if (e.isTrusted && tapLooksLikeGhost(e)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
       if (tapIsOff(el)) return;
       handler(e);
     });
@@ -1513,7 +1570,8 @@
     bindTapCore(root, match, function (el, e) { handler(el, e); });
     root.addEventListener("click", function (e) {
       const el = match(e); if (!el) return;
-      if (tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      if (e.isTrusted && tapFiredRecently(el)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+      if (e.isTrusted && tapLooksLikeGhost(e)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
       if (tapIsOff(el)) return;
       handler(el, e);
     });
@@ -1576,10 +1634,24 @@
   /* ============================================================
      INPUT
   ============================================================ */
-  const input = { left: false, right: false, up: false, guard: false };
+  const input = { left: false, right: false, up: false, down: false, guard: false, runDir: null, runBurst: 0 };
   const actionQueue = [];
+  const RUN_TAP_MS = 280;       // double-tap window for run/dash
+  const RUN_BURST_FRAMES = 26;  // short burst even after a quick double-tap
+  const lastDirTapAt = { left: 0, right: 0 };
+  function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function registerDirTap(k) {
+    const now = nowMs();
+    if (now - (lastDirTapAt[k] || 0) <= RUN_TAP_MS) {
+      input.runDir = k;
+      input.runBurst = RUN_BURST_FRAMES;
+    }
+    lastDirTapAt[k] = now;
+  }
   function resetInputs() {
-    input.left = input.right = input.up = input.guard = false;
+    input.left = input.right = input.up = input.down = input.guard = false;
+    input.runDir = null; input.runBurst = 0;
+    lastDirTapAt.left = lastDirTapAt.right = 0;
     actionQueue.length = 0;
     document.querySelectorAll(".ctrl.pressed").forEach((b) => b.classList.remove("pressed"));
   }
@@ -1599,8 +1671,9 @@
       if (e.cancelable) e.preventDefault();
       try { if (e.pointerId !== undefined) btn.setPointerCapture(e.pointerId); } catch (err) {}
       btn.classList.add("pressed");
-      if (k === "left" || k === "right" || k === "guard") {
+      if (k === "left" || k === "right" || k === "guard" || k === "down") {
         input[k] = true;
+        if (k === "left" || k === "right") registerDirTap(k);
       } else if (k === "up") {
         // ▲ touch button = jump (was queuing the raw "up" key, which readPlayerCtrl ignored)
         input.up = true;
@@ -1611,7 +1684,7 @@
     };
     const release = (e) => {
       btn.classList.remove("pressed");
-      if (k === "left" || k === "right" || k === "guard" || k === "up") input[k] = false;
+      if (k === "left" || k === "right" || k === "guard" || k === "down" || k === "up") input[k] = false;
     };
     btn.addEventListener("pointerdown", press);
     btn.addEventListener("pointerup", release);
@@ -1622,9 +1695,11 @@
   window.addEventListener("keydown", (e) => {
     const code = e.code;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].indexOf(code) >= 0) e.preventDefault();
-    if (code === "ArrowLeft" || code === "KeyA") input.left = true;
-    else if (code === "ArrowRight" || code === "KeyD") input.right = true;
-    else if (code === "ArrowDown" || code === "KeyS" || code === "ShiftLeft" || code === "ShiftRight") input.guard = true;
+    if (code === "ArrowLeft" || code === "KeyA") { input.left = true; if (!e.repeat) registerDirTap("left"); }
+    else if (code === "ArrowRight" || code === "KeyD") { input.right = true; if (!e.repeat) registerDirTap("right"); }
+    else if (code === "ArrowDown" || code === "KeyS") input.down = true;
+    else if (code === "KeyG") input.guard = true;
+    else if (code === "ShiftLeft" || code === "ShiftRight") { if (!e.repeat) queueAction("dodge"); }
     else if (code === "ArrowUp" || code === "KeyW") { input.up = true; if (!e.repeat) queueAction("jump"); }
     else if (code === "KeyJ") { if (!e.repeat) queueAction("punch"); }
     else if (code === "KeyK") { if (!e.repeat) queueAction("kick"); }
@@ -1647,7 +1722,8 @@
     const code = e.code;
     if (code === "ArrowLeft" || code === "KeyA") input.left = false;
     else if (code === "ArrowRight" || code === "KeyD") input.right = false;
-    else if (code === "ArrowDown" || code === "KeyS" || code === "ShiftLeft" || code === "ShiftRight") input.guard = false;
+    else if (code === "ArrowDown" || code === "KeyS") input.down = false;
+    else if (code === "KeyG") input.guard = false;
     else if (code === "ArrowUp" || code === "KeyW") input.up = false;
   });
   window.addEventListener("blur", resetInputs);
@@ -1696,11 +1772,12 @@
   const ATTACKS = {
     punch: { startup: 4, active: 3, recovery: 7, dmg: 6, reach: 64, hy: -96, hh: 40, kb: 2.4, hitstun: 14, hitstop: 4, sfx: "hit", gaugeGain: 6, spark: "#ffe066" },
     kick: { startup: 7, active: 4, recovery: 12, dmg: 9, reach: 80, hy: -74, hh: 52, kb: 4.2, hitstun: 19, hitstop: 5, sfx: "heavy", gaugeGain: 8, spark: "#ffb347" },
+    crouchKick: { startup: 4, active: 5, recovery: 13, dmg: 8, reach: 88, hy: -32, hh: 34, kb: 3.8, hitstun: 20, hitstop: 5, sfx: "heavy", gaugeGain: 8, spark: "#ffd23f", low: true, trip: true },
     jumpKick: { startup: 3, active: 8, recovery: 8, dmg: 8, reach: 68, hy: -66, hh: 56, kb: 3.2, hitstun: 17, hitstop: 5, sfx: "hit", gaugeGain: 8, spark: "#ffe066" },
     special_uppercut: { startup: 5, active: 16, recovery: 14, dmg: 17, reach: 60, hy: -150, hh: 120, kb: 5.5, hitstun: 28, hitstop: 8, sfx: "special", gaugeGain: 0, spark: "#ff6a3c", special: true, launch: -6.5 },
     special_proj: { startup: 10, active: 2, recovery: 20, dmg: 14, reach: 0, hy: 0, hh: 0, kb: 4.5, hitstun: 20, hitstop: 7, sfx: "special", gaugeGain: 0, spark: "#2ff0ff", special: true, proj: true }
   };
-  const ZERO_CTRL = { move: 0, jump: false, guard: false, punch: false, kick: false, special: false };
+  const ZERO_CTRL = { move: 0, jump: false, guard: false, punch: false, kick: false, special: false, dodge: false, crouch: false, run: 0 };
 
   /* ============================================================
      FIGHTERS
@@ -1712,6 +1789,8 @@
       state: "idle", stateT: 0, animT: Math.floor(Math.random() * 80),
       attack: null, hitstun: 0, blockstun: 0, hitFlash: 0,
       onGround: true, guarding: false,
+      crouching: false, running: false, tripT: 0,
+      dodgeT: 0, dodgeCd: 0, dodgeVx: 0, dodgeDir: 0, dodgeEvaded: false, dodging: false, afterimages: [],
       gauge: 0, combo: 0, comboT: 0,
       ai: { decisionT: 0, mode: "idle", modeT: 0, guardT: 0, jumpAttack: false }
     };
@@ -1721,18 +1800,34 @@
   function readPlayerCtrl() {
     const ctrl = {
       move: (input.right ? 1 : 0) - (input.left ? 1 : 0),
-      jump: false, guard: !!input.guard, punch: false, kick: false, special: false
+      jump: false, guard: !!input.guard, punch: false, kick: false, special: false,
+      dodge: false, crouch: !!input.down, run: 0
     };
     while (actionQueue.length) {
       const a = actionQueue.shift();
       if (a === "jump") ctrl.jump = true;
+      else if (a === "dodge") ctrl.dodge = true;
       else if (a === "punch" || a === "kick" || a === "special") ctrl[a] = true;
+    }
+    // Run / Dash: double-tap a direction within RUN_TAP_MS. Stays on while held,
+    // and a short burst carries through after a quick double-tap release.
+    let runDir = 0;
+    if (input.runDir) {
+      const held = input.runDir === "left" ? input.left : input.right;
+      if (held) { runDir = input.runDir === "left" ? -1 : 1; input.runBurst = Math.max(input.runBurst, 10); }
+      else if (input.runBurst > 0) { input.runBurst--; runDir = input.runDir === "left" ? -1 : 1; }
+      else input.runDir = null;
+    }
+    ctrl.run = runDir;
+    // any non-movement action cancels the run and needs a fresh double-tap
+    if (ctrl.jump || ctrl.punch || ctrl.kick || ctrl.special || ctrl.dodge || ctrl.guard || ctrl.crouch) {
+      input.runDir = null; input.runBurst = 0; ctrl.run = 0;
     }
     return ctrl;
   }
 
   function readCpuCtrl(f, opp) {
-    const ctrl = { move: 0, jump: false, guard: false, punch: false, kick: false, special: false };
+    const ctrl = { move: 0, jump: false, guard: false, punch: false, kick: false, special: false, dodge: false, crouch: false, run: 0 };
     const ai = f.ai;
     const diff = STAGES[state.stage].diff;
     const dist = Math.abs(opp.x - f.x);
@@ -1837,9 +1932,10 @@
       type: type, t: 0, startup: A.startup, active: A.active, recovery: A.recovery,
       dmg: dmg, reach: A.reach, hy: A.hy, hh: A.hh, kb: A.kb, hitstun: A.hitstun,
       hitstop: A.hitstop, sfx: A.sfx, gaugeGain: A.gaugeGain, spark: A.spark,
-      special: !!A.special, proj: !!A.proj, launch: A.launch || 0, hitDone: false
+      special: !!A.special, proj: !!A.proj, launch: A.launch || 0, hitDone: false,
+      low: !!A.low, trip: !!A.trip
     };
-    f.state = "attack"; f.stateT = 0; f.guarding = false;
+    f.state = "attack"; f.stateT = 0; f.guarding = false; f.crouching = false; f.running = false;
     if (type === "special_uppercut") {
       f.vy = -7.6; f.onGround = false; f.vx = f.facing * 1.5; f.y = Math.min(f.y, GROUND) - 1;
     }
@@ -1865,6 +1961,7 @@
     f.vx = move * 2.4;
     f.y = GROUND - 1;
     f.state = "jump";
+    f.crouching = false; f.running = false;
   }
 
   function attackBox(f, a) {
@@ -1873,11 +1970,62 @@
     return { x: x1, y: f.y + a.hy, w: x2 - x1, h: a.hh };
   }
   function hurtBox(f) {
-    const h = (f.state === "guard" || f.state === "block") ? 74 : 108;
+    let h = (f.state === "guard" || f.state === "block") ? 74 : 108;
+    if (f.crouching) h = 54;                 // ducked: high attacks and projectiles pass overhead
+    if (f.state === "down") h = 40;          // tripped, lying low
     return { x: f.x - 17, y: f.y - h, w: 34, h: h };
   }
   function rectsOverlap(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  /* ---- Dodge / Run / Crouch helpers ---- */
+  function startDodge(f, moveDir) {
+    const dir = moveDir !== 0 ? moveDir : -f.facing;
+    f.state = "dodge"; f.stateT = 0; f.dodging = true;
+    f.dodgeT = 19;          // ~0.32s of invincibility frames
+    f.dodgeCd = 42;         // ~0.7s cooldown from the start of the dodge
+    f.dodgeVx = dir * 7.4; f.dodgeDir = dir;
+    f.dodgeEvaded = false;
+    f.guarding = false; f.crouching = false; f.running = false;
+    if (f.attack) f.attack = null;
+    pushAfterimage(f);
+  }
+  function pushAfterimage(f) {
+    if (!f.afterimages) f.afterimages = [];
+    f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, pose: spritePose(f), life: 15, maxLife: 15, sy: 0.92 });
+    if (f.afterimages.length > 12) f.afterimages.shift();
+  }
+  function updateAfterimages(f) {
+    const arr = f.afterimages;
+    if (!arr || !arr.length) return;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      arr[i].life -= 1;
+      if (arr[i].life <= 0) arr.splice(i, 1);
+    }
+  }
+  function noteDodge(f) {
+    if (f.dodgeEvaded) return;
+    f.dodgeEvaded = true;
+    const fx = Math.max(44, Math.min(VW - 44, f.x));
+    addFloatText(fx, f.y - 116, t("dodgeTxt"), "#7df3ff", 21);
+    state.particles.push({ type: "ring", x: f.x, y: f.y - 54, r: 9, vr: 3.2, life: 14, maxLife: 14, color: "#7df3ff" });
+    playSfx("guard", 0.55);
+    buzz(12);
+  }
+  function spawnRunFx(f, dir) {
+    if (f.animT % 3 !== 0) return;
+    const back = -dir;
+    state.particles.push({
+      type: "streak", x: f.x + back * (10 + Math.random() * 10), y: f.y - 16 - Math.random() * 76,
+      vx: back * (4.6 + Math.random() * 2.4), vy: 0, life: 9 + Math.random() * 4, maxLife: 13,
+      size: 1.2 + Math.random() * 1.2, len: 14 + Math.random() * 18, color: "#bdf3ff"
+    });
+    state.particles.push({
+      type: "dust", x: f.x + back * (8 + Math.random() * 4), y: f.y - 2 + Math.random() * 4,
+      vx: back * (1.1 + Math.random() * 1.2), vy: -(0.25 + Math.random() * 0.55), life: 14 + Math.random() * 6, maxLife: 20,
+      size: 2.5 + Math.random() * 2.5, color: "#dccbff"
+    });
   }
 
   function updateFighter(f, opp, ctrl) {
@@ -1885,6 +2033,10 @@
     f.stateT++;
     if (f.hitFlash > 0) f.hitFlash--;
     if (f.comboT > 0) { f.comboT--; if (f.comboT === 0) f.combo = 0; }
+    if (f.dodgeCd > 0) f.dodgeCd--;
+    f.running = false;
+    f.crouching = false;
+    updateAfterimages(f);
     if (f.state !== "ko") f.facing = opp.x >= f.x ? 1 : -1;
 
     if (f.state === "ko") {
@@ -1896,6 +2048,20 @@
       clampX(f);
       return;
     }
+
+    // Dodge / invincible step: short burst, cannot act until it ends
+    if (f.dodgeT > 0) {
+      f.dodgeT--;
+      f.state = "dodge";
+      f.dodging = true;
+      f.guarding = false;
+      f.x += f.dodgeVx; f.dodgeVx *= 0.92;
+      clampX(f);
+      if (f.dodgeT % 2 === 0) pushAfterimage(f);
+      if (f.dodgeT === 0) { f.state = "idle"; f.dodging = false; }
+      return;
+    }
+    f.dodging = false;
 
     if (f.hitstun > 0) {
       f.hitstun--;
@@ -1918,16 +2084,41 @@
       if (f.blockstun === 0) f.state = "idle";
       return;
     }
+    // Tripped by a low sweep: stays down briefly after hitstun ends
+    if (f.tripT > 0) {
+      f.tripT--;
+      f.state = "down";
+      f.guarding = false;
+      f.x += f.vx; f.vx *= 0.82;
+      if (!f.onGround) {
+        f.vy += GRAV; f.y += f.vy;
+        if (f.y >= GROUND) { f.y = GROUND; f.vy = 0; f.onGround = true; }
+      }
+      clampX(f);
+      if (f.tripT === 0) f.state = f.onGround ? "idle" : "jump";
+      return;
+    }
     if (f.attack) { updateAttack(f, opp); return; }
 
     f.guarding = false;
+    const runDir = ctrl.run || 0;
 
     if (f.onGround) {
+      if (ctrl.dodge && f.dodgeCd <= 0) { startDodge(f, ctrl.move); return; }
       if (ctrl.special && f.gauge >= 100) { startSpecial(f); return; }
       if (ctrl.jump) { jump(f, ctrl.move); return; }
       if (ctrl.punch) { startAttack(f, "punch"); return; }
-      if (ctrl.kick) { startAttack(f, "kick"); return; }
+      if (ctrl.kick) { startAttack(f, ctrl.crouch ? "crouchKick" : "kick"); return; }
       if (ctrl.guard) { f.guarding = true; f.state = "guard"; f.vx = 0; return; }
+      if (ctrl.crouch) { f.state = "crouch"; f.crouching = true; f.vx = 0; return; }
+      if (runDir !== 0) {
+        const defSpeed = 2.05 * f.def.speedMul * (f.isCPU ? STAGES[state.stage].diff.speedMul : 1);
+        f.x += runDir * defSpeed * 1.85;
+        f.state = "run"; f.running = true;
+        clampX(f);
+        if (!f.isCPU) spawnRunFx(f, runDir);
+        return;
+      }
       if (ctrl.move !== 0) {
         const defSpeed = 2.05 * f.def.speedMul * (f.isCPU ? STAGES[state.stage].diff.speedMul : 1);
         const spd = defSpeed * (ctrl.move * f.facing < 0 ? 0.78 : 1);
@@ -1974,7 +2165,8 @@
     if (!a.proj && !a.hitDone && a.t > a.startup && a.t <= a.startup + a.active) {
       if (rectsOverlap(attackBox(f, a), hurtBox(opp))) {
         a.hitDone = true;
-        applyHit(f, opp, a, f.facing);
+        if (opp.dodgeT > 0) noteDodge(opp);   // invincible step: the strike whiffs
+        else applyHit(f, opp, a, f.facing);
       }
     }
     const total = a.startup + a.active + a.recovery;
@@ -2003,7 +2195,7 @@
       life: 150, anim: 0, hitDone: false,
       color: def.projColor, color2: def.projColor2,
       kb: cfg.kb, hitstun: cfg.hitstun, hitstop: cfg.hitstop, sfx: "special", gaugeGain: 0, spark: def.projColor2 || def.projColor,
-      special: true, type: "special_proj", launch: 0
+      special: true, type: "special_proj", launch: 0, high: true
     });
   }
 
@@ -2133,10 +2325,13 @@
 
   function applyHit(attacker, defender, a, dir) {
     if (state.phase !== "fight") return;
+    if (defender.dodgeT > 0) { noteDodge(defender); return; }
     const hitDir = dir || attacker.facing;
     const cx = defender.x - hitDir * 16;
-    const contactY = defender.y - (defender.state === "guard" || defender.guarding ? 58 : 70);
-    const blocked = defender.guarding && defender.onGround && defender.hitstun <= 0 && !defender.attack;
+    const contactY = defender.y - (defender.state === "guard" || defender.guarding ? 58 : (defender.crouching ? 32 : 70));
+    const isLow = !!a.low;
+    // Low sweeps slip under a standing guard (GUARD BYPASS)
+    const blocked = defender.guarding && defender.onGround && defender.hitstun <= 0 && !defender.attack && !(isLow && !defender.crouching);
 
     if (blocked) {
       const isSpecial = !!a.special;
@@ -2161,10 +2356,18 @@
     defender.hitFlash = 8;
     defender.attack = null;
     defender.blockstun = 0;
+    const guardBroken = isLow && defender.guarding;
     defender.guarding = false;
     defender.vx = hitDir * a.kb;
     if (a.launch) {
       defender.vy = a.launch;
+      defender.onGround = false;
+      defender.y = Math.min(defender.y, GROUND - 1);
+    }
+    if (a.trip) {
+      // low sweep trips the opponent: small pop-up then lies down for a punish window
+      defender.tripT = Math.max(defender.tripT || 0, 34);
+      defender.vy = -3.2;
       defender.onGround = false;
       defender.y = Math.min(defender.y, GROUND - 1);
     }
@@ -2173,17 +2376,19 @@
     const combo = attacker.combo;
     if (attacker === state.p && combo > state.maxCombo) state.maxCombo = combo;
 
+    if (guardBroken) { addFloatText(cx, contactY - 36, t("lowTxt"), "#ffb347", 16); buzz(14); }
     const customProj = a.type === "special_proj" && (a.kind === "beer" || a.kind === "bag" || a.kind === "cigarette");
-    spawnHitSparks(cx, contactY, a.spark || "#ffe066", a.type === "kick" || a.type === "jumpKick" || a.special, false, customProj);
+    spawnHitSparks(cx, contactY, a.spark || "#ffe066", a.type === "kick" || a.type === "jumpKick" || a.type === "crouchKick" || a.special, false, customProj);
     addFloatText(cx + (Math.random() * 14 - 7), contactY - 18, "-" + dmg, "#fff36b", a.special ? 28 : 21);
     if (combo >= 2) addFloatText(defender.x, contactY - 52, combo + " HIT COMBO!", "#ff9a3c", 15);
 
     playSfx(a.sfx || "hit", a.special ? 1 : (a.type === "punch" ? 0.95 : 1));
     state.hitstop = a.hitstop;
-    triggerShake(state.reduceFlash ? (a.special ? 7 : (a.type === "kick" ? 4 : 2)) : (a.special ? 12 : (a.type === "kick" ? 7 : 4)), 10);
+    const isKickish = a.type === "kick" || a.type === "crouchKick";
+    triggerShake(state.reduceFlash ? (a.special ? 7 : (isKickish ? 4 : 2)) : (a.special ? 12 : (isKickish ? 7 : 4)), 10);
     if (!a.special) attacker.gauge = Math.min(100, attacker.gauge + a.gaugeGain);
     defender.gauge = Math.min(100, defender.gauge + 2);
-    buzz(a.special ? 35 : (a.type === "kick" ? 18 : 10));
+    buzz(a.special ? 35 : (isKickish ? 18 : 10));
 
     if (defender.hp <= 0) triggerKO(defender, attacker);
   }
@@ -2197,6 +2402,8 @@
     loser.blockstun = 0;
     loser.attack = null;
     loser.guarding = false;
+    loser.crouching = false; loser.running = false; loser.tripT = 0;
+    loser.dodgeT = 0; loser.dodging = false;
     loser.vy = -6.2;
     loser.vx = -loser.facing * 3.4;
     loser.onGround = false;
@@ -2379,7 +2586,7 @@
   function showStartHint() {
     const el = $("startHint");
     if (!el) return;
-    const items = [t("hintMove"), t("hintPunch"), t("hintKick"), t("hintSpecial"), t("hintGuard")];
+    const items = [t("hintMove"), t("hintPunch"), t("hintKick"), t("hintSpecial"), t("hintGuard"), t("hintDodge")];
     el.innerHTML = items.map(function (x) { return "<span>" + x + "</span>"; }).join("<b>/</b>");
     el.classList.add("show");
     clearTimeout(startHintTimer);
@@ -2388,7 +2595,7 @@
   function updateStartHintLang() {
     const el = $("startHint");
     if (!el || !el.classList.contains("show")) return;
-    const items = [t("hintMove"), t("hintPunch"), t("hintKick"), t("hintSpecial"), t("hintGuard")];
+    const items = [t("hintMove"), t("hintPunch"), t("hintKick"), t("hintSpecial"), t("hintGuard"), t("hintDodge")];
     el.innerHTML = items.map(function (x) { return "<span>" + x + "</span>"; }).join("<b>/</b>");
   }
 
@@ -2542,11 +2749,20 @@
         const hw = pr.hw || 20, hh = pr.hh || 20;
         const pb = { x: pr.x - hw, y: pr.y - hh, w: hw * 2, h: hh * 2 };
         if (rectsOverlap(pb, hurtBox(target))) {
-          pr.hitDone = true; remove = true;
-          applyHit(pr.owner, target, pr, pr.facing);
-          const customBurst = pr.kind === "beer" || pr.kind === "bag" || pr.kind === "cigarette";
-          spawnHitSparks(pr.x, pr.y, pr.color2, true, false, customBurst);
-          if (customBurst) spawnSpecialBurst(pr.kind, pr.x, pr.y, pr.color, pr.color2);
+          if (target.dodgeT > 0) {
+            // invincible step: the projectile is slipped past and vanishes harmlessly
+            noteDodge(target);
+            pr.hitDone = true; remove = true;
+            state.particles.push({ type: "ring", x: pr.x, y: pr.y, r: 6, vr: 3.4, life: 14, maxLife: 14, color: "#7df3ff" });
+          } else if (target.crouching && pr.high !== false) {
+            // crouching fighter slips under high projectiles
+          } else {
+            pr.hitDone = true; remove = true;
+            applyHit(pr.owner, target, pr, pr.facing);
+            const customBurst = pr.kind === "beer" || pr.kind === "bag" || pr.kind === "cigarette";
+            spawnHitSparks(pr.x, pr.y, pr.color2, true, false, customBurst);
+            if (customBurst) spawnSpecialBurst(pr.kind, pr.x, pr.y, pr.color, pr.color2);
+          }
         }
       }
       if (!remove) {
@@ -2671,11 +2887,11 @@
   });
 
   function spritePose(f) {
-    if (f.state === "ko" || f.state === "hit") return "ko";
+    if (f.state === "ko" || f.state === "hit" || f.state === "down") return "ko";
     if (f.state === "attack" && f.attack) {
       const ty = f.attack.type;
       if (ty === "special_uppercut" || ty === "special_proj") return "special";
-      if (ty === "kick" || ty === "jumpKick") return "kick";
+      if (ty === "kick" || ty === "jumpKick" || ty === "crouchKick") return "kick";
       return "attack";
     }
     return "idle";
@@ -2748,6 +2964,29 @@
     const st = f.state;
     const tt = f.animT;
 
+    // Dodge afterimage trail: translucent cyan-tinted copies left behind
+    if (f.afterimages && f.afterimages.length) {
+      for (let ai = 0; ai < f.afterimages.length; ai++) {
+        const af = f.afterimages[ai];
+        const aspr = getFighterSprite(f, af.pose);
+        if (!aspr) continue;
+        const aNatW = aspr.naturalWidth || SPRITE_W, aNatH = aspr.naturalHeight || SPRITE_H;
+        const adw = SPRITE_H * (aNatW / aNatH);
+        const ak = Math.max(0, af.life / af.maxLife);
+        c.save();
+        c.globalAlpha = 0.42 * ak;
+        c.translate(af.x, af.y);
+        c.scale(af.facing * SPRITE_SCALE, SPRITE_SCALE * (af.sy || 1));
+        c.drawImage(aspr, -SPRITE_ANCHOR, -SPRITE_FEET, adw, SPRITE_H);
+        const atint = getTintCanvas(spriteSrc(f, af.pose), "#7df3ff");
+        if (atint) {
+          c.globalAlpha = 0.55 * ak;
+          c.drawImage(atint, -SPRITE_ANCHOR, -SPRITE_FEET, adw, SPRITE_H);
+        }
+        c.restore();
+      }
+    }
+
     // crisp shadow ellipse under the feet (shrinks while airborne)
     const lift = Math.max(0, GROUND - f.y);
     const shadowScale = Math.max(0.4, 1 - lift / 220);
@@ -2755,7 +2994,7 @@
     c.globalAlpha = 0.36;
     c.fillStyle = "#000";
     c.beginPath();
-    c.ellipse(f.x, GROUND + 3, 28 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+    c.ellipse(f.x, GROUND + 3, (f.crouching ? 30 : 28) * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
     c.fill();
     c.restore();
 
@@ -2777,6 +3016,21 @@
       sy = 0.965;
     } else if (st === "idle") {
       oy = Math.sin(tt * 0.085) * 1.6; // breathing
+    } else if (st === "crouch") {
+      sy = 0.62;                                // ducked low: high projectiles pass overhead
+      oy = 1;
+      ox = -1.5 * f.facing * 0; // keep anchored
+    } else if (st === "run") {
+      const ph = tt * 0.44;
+      oy = -Math.abs(Math.sin(ph)) * 4.2;       // fast run bob
+      rot = 0.16 + Math.sin(ph) * 0.03;         // strong forward lean
+      ox = 3;
+      sy = 0.985;
+    } else if (st === "dodge") {
+      sy = 0.94;
+      oy = 2;
+      rot = 0.13 * (f.dodgeDir || -f.facing);   // lean into the dash (screen space)
+      ox = 2;
     } else if (st === "walk") {
       const ph = tt * 0.24;
       oy = -Math.abs(Math.sin(ph)) * 3.2;      // walk bob
@@ -2788,7 +3042,16 @@
     } else if (st === "attack" && f.attack) {
       const a = f.attack;
       const at = a.t;
-      if (pose === "special") {
+      if (a.type === "crouchKick") {
+        let k;
+        if (at <= a.startup) k = -0.3 * (1 - at / a.startup);
+        else if (at <= a.startup + a.active) k = 1;
+        else k = Math.max(0, 1 - (at - a.startup - a.active) / a.recovery);
+        sy = 0.70;                              // low sliding kick pose
+        oy = 12;
+        ox = 13 * k;
+        rot = 0.07 * k;
+      } else if (pose === "special") {
         if (a.type === "special_uppercut") {
           rot = -0.05;
           oy = -2;
@@ -2812,6 +3075,9 @@
     } else if (st === "hit") {
       ox = Math.sin(tt * 1.15) * 2.0; // reeling rattle
       rot = 0.06;
+    } else if (st === "down") {
+      rot = -1.06;                     // lying flat after a low sweep trip
+      oy = 4;
     } else if (st === "ko") {
       const p = Math.min(1, f.stateT / 28);
       rot = -1.0 * (1 - Math.pow(1 - p, 2)) - 0.06;
@@ -2830,6 +3096,16 @@
       if (gt) {
         c.globalAlpha = st === "block" ? 0.45 : 0.3;
         c.drawImage(gt, -SPRITE_ANCHOR, -SPRITE_FEET, dw, dh);
+        c.globalAlpha = 1;
+      }
+    }
+
+    // dodge tint: bright cyan flash on the live sprite during the invincible step
+    if (st === "dodge") {
+      const dtint = getTintCanvas(spriteSrc(f, pose), "#7df3ff");
+      if (dtint) {
+        c.globalAlpha = 0.34 + 0.12 * Math.sin(state.animT * 0.6);
+        c.drawImage(dtint, -SPRITE_ANCHOR, -SPRITE_FEET, dw, dh);
         c.globalAlpha = 1;
       }
     }
@@ -3391,6 +3667,11 @@
         c.lineWidth = p.size;
         c.lineCap = "round";
         c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - Math.sign(p.vx || 1) * (p.len || 16), p.y); c.stroke();
+      } else if (p.type === "dust") {
+        const ds = p.size + (1 - k) * 5;
+        c.globalAlpha = Math.max(0, k) * 0.5;
+        c.fillStyle = p.color;
+        c.beginPath(); c.arc(p.x, p.y, ds, 0, Math.PI * 2); c.fill();
       } else if (p.type === "text") {
         c.globalAlpha = Math.min(1, k * 2);
         c.font = "900 " + p.size + 'px "NTF Sans JP","NTF Sans KR","Hiragino Sans","Apple SD Gothic Neo","Noto Sans JP",sans-serif';
@@ -4166,7 +4447,10 @@
       { ico: "🛡️", cls: "guard", key: "howtoGuard" },
       { ico: "👊", cls: "punch", key: "howtoPunch" },
       { ico: "🦵", cls: "kick", key: "howtoKick" },
-      { ico: "⚡", cls: "special", key: "howtoSpecial" }
+      { ico: "⚡", cls: "special", key: "howtoSpecial" },
+      { ico: "💨", cls: "dodge", key: "howtoDodge" },
+      { ico: "▶▶", cls: "dir", key: "howtoRun" },
+      { ico: "▼", cls: "crouch", key: "howtoCrouch" }
     ];
     const el = $("howtoControls");
     if (el) el.innerHTML = rows.map(function (r) {
@@ -4399,14 +4683,23 @@
     if (state.screen === "battle") render();
     updateSpecialReadyUI();
   }
-  let lastReady = null;
+  let lastReady = null, lastDodgeCd = null;
   function updateSpecialReadyUI() {
     const btn = $("specialBtn");
-    if (!btn) return;
-    const ready = !!(state.screen === "battle" && state.p && state.p.gauge >= 100 && state.phase === "fight");
-    if (ready !== lastReady) {
-      lastReady = ready;
-      btn.classList.toggle("ready", ready);
+    if (btn) {
+      const ready = !!(state.screen === "battle" && state.p && state.p.gauge >= 100 && state.phase === "fight");
+      if (ready !== lastReady) {
+        lastReady = ready;
+        btn.classList.toggle("ready", ready);
+      }
+    }
+    const db = $("dodgeBtn");
+    if (db) {
+      const cd = !!(state.screen === "battle" && state.p && state.p.dodgeCd > 0 && state.phase === "fight");
+      if (cd !== lastDodgeCd) {
+        lastDodgeCd = cd;
+        db.classList.toggle("cd", cd);
+      }
     }
   }
 
