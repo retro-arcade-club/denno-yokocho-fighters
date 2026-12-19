@@ -329,7 +329,8 @@
     .stat-bar i { width: 7px; height: 10px; background: rgba(255, 255, 255, .18); display: inline-block; flex: 0 0 auto; border-radius: 1px; }
     .stat-bar i.on { background: linear-gradient(180deg, #fff06b, #ffae00); box-shadow: 0 0 4px rgba(255, 190, 40, .7); }
     .fc-move { font-size: 12.5px; font-weight: 700; color: var(--cyan); margin-top: 2px; }
-    .btn-back { margin-top: auto; width: 100%; flex: 0 0 auto; }
+    .select-foot { margin-top: auto; width: 100%; display: flex; gap: 8px; flex: 0 0 auto; }
+    .select-foot .btn-ghost { flex: 1; min-width: 0; min-height: 46px; padding: 6px 10px; font-size: 14px; letter-spacing: .5px; }
 
     /* ---------- VS ---------- */
     #vsScreen { background: radial-gradient(circle at 50% 40%, #35125e 0%, #140828 55%, #070312 100%); }
@@ -502,7 +503,7 @@
       .fc-stats { gap: 2px 7px; }
       .stat-bar i { width: 5px; height: 8px; }
       .fc-move { font-size: 11px; margin-top: 2px; }
-      .btn-back { margin-top: auto; min-height: 40px; padding: 4px; font-size: 13px; }
+      .select-foot .btn-ghost { min-height: 40px; padding: 4px; font-size: 13px; }
 
       /* ---- VS ---- */
       .vs-inner { gap: 10px; padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px); }
@@ -568,11 +569,12 @@
     /* ---------- modal (guide / pause) ---------- */
     .modal {
       position: absolute; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
-      padding: 12px; background: rgba(5, 2, 15, .84); backdrop-filter: blur(3px);
+      padding: max(10px, env(safe-area-inset-top)) 12px max(16px, calc(env(safe-area-inset-bottom) + 12px));
+      background: rgba(5, 2, 15, .84); backdrop-filter: blur(3px);
     }
     .modal.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 460px; max-height: 90dvh; overflow-y: auto;
+      width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto;
       background: linear-gradient(180deg, #241245 0%, #140a2c 100%);
       border: 2px solid rgba(255, 63, 164, .75); border-radius: 16px; padding: 14px;
       display: flex; flex-direction: column; gap: 10px;
@@ -604,7 +606,8 @@
 
     /* ---------- how to play ---------- */
     #howToOverlay { z-index: 70; }
-    .howto-card { max-width: 400px; gap: 9px; }
+    .howto-card { max-width: 400px; gap: 9px; overflow: hidden; }
+    .howto-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 0 2px 2px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     .howto-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
     .howto-row {
       display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px;
@@ -629,10 +632,11 @@
     .howto-win-title { font-size: 14px; font-weight: 800; color: #ffe14d; }
     .howto-win-desc { font-size: 13px; font-weight: 700; line-height: 1.55; color: #fff4ff; }
     .howto-keys { font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--muted); }
-    .howto-ok { width: 100%; }
+    .howto-ok { width: 100%; flex: 0 0 auto; }
     .howto-ok.is-start { font-size: 24px; letter-spacing: 3px; }
     @media (orientation: landscape) and (max-height: 560px) {
-      .howto-card { max-height: 94dvh; padding: 10px 12px; gap: 6px; }
+      .howto-card { padding: 10px 12px; gap: 6px; }
+      .howto-scroll { gap: 6px; }
       .howto-row { padding: 4px 8px; }
       .howto-ico { height: 32px; flex-basis: 44px; width: 44px; font-size: 14px; }
       .howto-txt { font-size: 12px; }
@@ -694,7 +698,7 @@
     .sc-portrait img { width: 88px; height: auto; display: block; filter: drop-shadow(0 0 8px rgba(255, 63, 164, .45)); }
     .stage-card.locked .sc-portrait img { filter: grayscale(.55) drop-shadow(0 0 6px rgba(120, 90, 200, .3)); }
     @media (orientation: landscape) and (max-height: 560px) {
-      .stage-select-card { max-height: 94dvh; padding: 10px 12px; gap: 6px; }
+      .stage-select-card { padding: 10px 12px; gap: 6px; }
       .stage-select-card .modal-sub { display: none; }
       .stage-select-card .modal-title { font-size: 19px; }
       .stage-select-card .modal-close { min-height: 40px; padding: 4px 12px; }
@@ -755,7 +759,7 @@
     }
 
     /* scrollbars hidden-ish */
-    .title-inner::-webkit-scrollbar, .subscreen-inner::-webkit-scrollbar, .result-inner::-webkit-scrollbar, .modal-card::-webkit-scrollbar { width: 0; height: 0; }
+    .title-inner::-webkit-scrollbar, .subscreen-inner::-webkit-scrollbar, .result-inner::-webkit-scrollbar, .modal-card::-webkit-scrollbar, .howto-scroll::-webkit-scrollbar { width: 0; height: 0; }
   </style>
 </head>
 <body>
@@ -787,7 +791,7 @@
         <button id="stageSelectBtn" class="btn-ghost" type="button" data-i18n="stageSelect">🗺️ ステージ選択</button>
         <button id="howtoBtn" class="btn-ghost" type="button" data-i18n="howtoBtn">❓ 遊び方</button>
         <button id="guideBtn" class="btn-ghost" type="button" data-i18n="guide">📖 ファイター図鑑</button>
-        <a id="titleShareBtn" class="btn-share-x" target="_blank" rel="noopener noreferrer" href="https://x.com/intent/tweet">
+        <a id="titleShareBtn" class="btn-share-x" rel="noopener noreferrer" href="https://x.com/intent/tweet?text=%E6%98%AD%E5%92%8C%E3%83%8D%E3%82%AA%E6%9D%B1%E4%BA%AC%E3%81%AE%E8%B7%AF%E5%9C%B0%E3%81%A7%E6%AE%B4%E3%82%8A%E5%90%88%E3%81%86%E3%83%96%E3%83%A9%E3%82%A6%E3%82%B6%E6%A0%BC%E9%97%98%E3%82%B2%E3%83%BC%E3%83%A0%E3%80%81%E7%99%BB%E9%8C%B2%E3%81%AA%E3%81%97%E3%81%A7%E4%BB%8A%E3%81%99%E3%81%90%E5%AF%BE%E6%88%A6%E3%81%A7%E3%81%8D%E3%82%8B%F0%9F%8F%AE%20%E3%81%82%E3%81%AA%E3%81%9F%E3%81%AF%E8%AA%B0%E3%81%A7%E5%8B%9D%E3%81%A4%EF%BC%9F%20%23%E9%9B%BB%E8%84%B3%E6%A8%AA%E4%B8%81%E3%83%95%E3%82%A1%E3%82%A4%E3%82%BF%E3%83%BC%E3%82%BA%20https%3A%2F%2Fretro-arcade-club.github.io%2Fdenno-yokocho-fighters%2F">
           <span class="x-mark" aria-hidden="true">𝕏</span><span data-i18n="shareXTitle">Xでシェア</span>
         </a>
         <a class="ofuse-btn subtle" href="https://ofuse.me/1fb5df0a" target="_blank" rel="noopener noreferrer">
@@ -809,7 +813,10 @@
         <div id="selectStageChip" class="select-stage-chip"></div>
       </div>
       <div id="fighterCards" class="fighter-cards"></div>
-      <button id="backTitleBtn" class="btn-ghost btn-back" type="button" data-i18n="back">◀ タイトルへ</button>
+      <div class="select-foot">
+        <button id="selectHowtoBtn" class="btn-ghost" type="button" data-i18n="howtoBtn">❓ 遊び方</button>
+        <button id="backTitleBtn" class="btn-ghost btn-back" type="button" data-i18n="back">◀ タイトルへ</button>
+      </div>
     </div>
   </section>
 
@@ -884,7 +891,7 @@
       <div class="result-sub" id="resSub"></div>
       <div class="result-stats" id="resStats"></div>
       <div class="result-share" id="resShareBlock">
-        <a id="resShareX" class="btn-share-x" target="_blank" rel="noopener noreferrer" href="https://x.com/intent/tweet">
+        <a id="resShareX" class="btn-share-x" rel="noopener noreferrer" href="https://x.com/intent/tweet?text=%E6%98%AD%E5%92%8C%E3%83%8D%E3%82%AA%E6%9D%B1%E4%BA%AC%E3%81%AE%E8%B7%AF%E5%9C%B0%E3%81%A7%E6%AE%B4%E3%82%8A%E5%90%88%E3%81%86%E3%83%96%E3%83%A9%E3%82%A6%E3%82%B6%E6%A0%BC%E9%97%98%E3%82%B2%E3%83%BC%E3%83%A0%E3%80%81%E7%99%BB%E9%8C%B2%E3%81%AA%E3%81%97%E3%81%A7%E4%BB%8A%E3%81%99%E3%81%90%E5%AF%BE%E6%88%A6%E3%81%A7%E3%81%8D%E3%82%8B%F0%9F%8F%AE%20%E3%81%82%E3%81%AA%E3%81%9F%E3%81%AF%E8%AA%B0%E3%81%A7%E5%8B%9D%E3%81%A4%EF%BC%9F%20%23%E9%9B%BB%E8%84%B3%E6%A8%AA%E4%B8%81%E3%83%95%E3%82%A1%E3%82%A4%E3%82%BF%E3%83%BC%E3%82%BA%20https%3A%2F%2Fretro-arcade-club.github.io%2Fdenno-yokocho-fighters%2F">
           <span class="x-mark" aria-hidden="true">𝕏</span><span data-i18n="shareX">Xで結果をシェア</span>
         </a>
         <div class="result-share-row">
@@ -974,15 +981,17 @@
   <!-- ================= HOW TO PLAY MODAL ================= -->
   <div class="modal" id="howToOverlay">
     <div class="modal-card howto-card">
-      <h2 class="modal-title" data-i18n="howtoTitle">❓ 遊び方</h2>
-      <p class="modal-sub" data-i18n="howtoSub"></p>
-      <div class="howto-grid" id="howtoControls"></div>
-      <div class="howto-note" data-i18n="howtoGuardNote"></div>
-      <div class="howto-win">
-        <div class="howto-win-title" data-i18n="howtoWinTitle"></div>
-        <div class="howto-win-desc" data-i18n="howtoWinDesc"></div>
+      <div class="howto-scroll">
+        <h2 class="modal-title" data-i18n="howtoTitle">❓ 遊び方</h2>
+        <p class="modal-sub" data-i18n="howtoSub"></p>
+        <div class="howto-grid" id="howtoControls"></div>
+        <div class="howto-note" data-i18n="howtoGuardNote"></div>
+        <div class="howto-win">
+          <div class="howto-win-title" data-i18n="howtoWinTitle"></div>
+          <div class="howto-win-desc" data-i18n="howtoWinDesc"></div>
+        </div>
+        <div class="howto-keys" data-i18n="howtoKeys"></div>
       </div>
-      <div class="howto-keys" data-i18n="howtoKeys"></div>
       <button id="howtoCloseBtn" class="btn-primary howto-ok" type="button">とじる</button>
     </div>
   </div>
@@ -3455,6 +3464,15 @@
     return pick(FIGHTERS[STAGES[state.stage].opp].name);
   }
   function xIntentUrl(text) { return X_INTENT + encodeURIComponent(text); }
+  // X share links are plain <a href> elements (the Pickle mini-app only lets <a href> links in the file
+  // open a page; window.open and target=_blank can silently do nothing in its screen / WKWebView).
+  // Refresh the href right at the tap so it always carries the latest share text, then let the anchor navigate.
+  function bindXShare(a, getText) {
+    if (!a) return;
+    a.addEventListener("click", function () {
+      try { a.href = xIntentUrl(getText()); } catch (err) {}
+    });
+  }
   function buildShareText(kind) {
     const s = state;
     const n = s.stage + 1;
@@ -3990,9 +4008,10 @@
   }
   function closeHowto(proceed) {
     $("howToOverlay").classList.remove("open");
-    if (howtoMode === "prestart") {
+    const wasPrestart = howtoMode === "prestart";
+    howtoMode = "view";
+    if (wasPrestart) {
       try { localStorage.setItem("ntsf_seen_howto", "1"); } catch (e) {}
-      howtoMode = "view";
       if (proceed === true) startBtnTap();
     }
   }
@@ -4086,6 +4105,7 @@
     chooseStage(parseInt(card.dataset.stage, 10));
   });
   $("howtoBtn").addEventListener("click", function () { unlockAudio(); openHowto("view"); });
+  $("selectHowtoBtn").addEventListener("click", function () { unlockAudio(); openHowto("view"); });
   $("pauseHowtoBtn").addEventListener("click", function () { openHowto("view"); });
   $("howtoCloseBtn").addEventListener("click", function () { closeHowto(true); });
   $("howToOverlay").addEventListener("click", function (e) {
@@ -4094,6 +4114,9 @@
   $("guideBtn").addEventListener("click", function () { unlockAudio(); openGuide(); });
   $("guideCloseBtn").addEventListener("click", closeGuide);
   $("guideModal").addEventListener("click", function (e) { if (e.target === $("guideModal")) closeGuide(); });
+
+  bindXShare($("titleShareBtn"), buildTitleShareText);
+  bindXShare($("resShareX"), function () { return buildShareText(state.resultKind === "defeat" ? "lose" : "win"); });
 
   $("langRow").addEventListener("click", function (e) {
     const b = e.target.closest(".lang-btn");
