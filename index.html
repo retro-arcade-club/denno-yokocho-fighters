@@ -96,6 +96,7 @@
       touch-action: manipulation;
       overscroll-behavior: none;
     }
+    body { position: fixed; inset: 0; }
     button { font-family: inherit; font-weight: 700; color: inherit; cursor: pointer; }
     /* Every control: no 300ms / double-tap-zoom delay on iOS, no callout on long press */
     button, a, [role="button"], .fighter-card, .stage-card, .pr-card, .lang-btn, .toggle-btn, .admax-close {
@@ -108,8 +109,10 @@
     .logo-jp { -webkit-text-stroke: 1px currentColor; paint-order: stroke fill; }
     .result-banner { -webkit-text-stroke: .7px currentColor; paint-order: stroke fill; }
     img { -webkit-user-drag: none; user-drag: none; }
+    /* --app-h is set from JS to the real visible height (visualViewport.height), so the whole
+       game fits even inside X (Twitter) iOS in-app browser where browser chrome shrinks the viewport. */
     #app {
-      position: relative; width: 100%; height: 100dvh; max-width: 540px; margin: 0 auto; overflow: hidden;
+      position: relative; width: 100%; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); max-width: 540px; margin: 0 auto; overflow: hidden;
       background:
         radial-gradient(circle at 20% 0%, rgba(255, 63, 164, .18), transparent 45%),
         radial-gradient(circle at 85% 100%, rgba(47, 240, 255, .14), transparent 45%),
@@ -388,7 +391,7 @@
 
     /* ---------- battle ---------- */
     #battleScreen { background: #05020c; }
-    .canvas-wrap { position: relative; width: 100%; flex: 0 0 auto; aspect-ratio: 4 / 3; max-height: 52dvh; background: #000; overflow: hidden; }
+    .canvas-wrap { position: relative; width: 100%; flex: 0 0 auto; aspect-ratio: 4 / 3; max-height: calc(var(--app-h, 100dvh) * 0.52); background: #000; overflow: hidden; }
     #game { display: block; width: 100%; height: 100%; touch-action: none; }
     .deck {
       flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px;
@@ -469,6 +472,35 @@
       display: flex; gap: 10px; justify-content: center; padding: 0 12px;
     }
     .continue-bar.hidden { display: none; }
+    /* While the CONTINUE countdown bar is up, the pause button is not needed and must not
+       sit underneath the CONTINUE button (landscape centered pause button overlapped it). */
+    #battleScreen.continuing .pause-btn { visibility: hidden; pointer-events: none; }
+
+    /* ---- short portrait phones (X iOS in-app browser chrome steals vertical space) ---- */
+    @media (orientation: portrait) and (max-height: 660px) {
+      .deck { gap: 6px; padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+      .deck-card { padding: 6px 10px; }
+      .deck-card img { width: 52px; height: 52px; flex-basis: 52px; }
+      .deck-tip { font-size: 10.5px; line-height: 1.35; }
+      .pause-btn { width: 40px; height: 40px; font-size: 16px; }
+      .pad { gap: 5px; }
+      .pad-left { --padbtn: clamp(42px, 13vw, 52px); }
+      .pad-right { --actbtn: clamp(54px, 17vw, 70px); grid-template-rows: 42px 36px var(--actbtn); }
+      .ctrl { font-size: 18px; }
+      .ctrl span { font-size: 9px; }
+    }
+    @media (orientation: portrait) and (max-height: 620px) {
+      .deck { gap: 5px; padding-top: 5px; padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+      .deck-card { padding: 4px 8px; }
+      .deck-card img { width: 44px; height: 44px; flex-basis: 44px; }
+      .deck-char-name { font-size: 14px; }
+      .deck-tip, .deck-hint { display: none; }
+      .pause-btn { width: 36px; height: 36px; font-size: 15px; }
+      .pad-left { --padbtn: 44px; }
+      .pad-right { --actbtn: 54px; grid-template-rows: 36px 32px var(--actbtn); }
+      .ctrl { font-size: 16px; }
+      .ctrl span { font-size: 8px; }
+    }
 
     @media (orientation: landscape) and (max-height: 560px) {
       /* ---- battle ---- */
@@ -1342,6 +1374,7 @@
     best: null,
     maxStage: 1,
     selectedStartStage: 0,
+    stageBaseTime: 0, stageBaseWon: 0, stageBaseLost: 0,
     paused: false,
     // battle
     p: null, e: null,
@@ -1496,6 +1529,7 @@
      INPUT
   ============================================================ */
   const input = { left: false, right: false, up: false, down: false, guard: false, runDir: null, runBurst: 0 };
+  const PAD_STATES = [];
   const actionQueue = [];
   const RUN_TAP_MS = 280;       // double-tap window for run/dash
   const RUN_BURST_FRAMES = 26;  // short burst even after a quick double-tap
@@ -1514,6 +1548,14 @@
     input.runDir = null; input.runBurst = 0;
     lastDirTapAt.left = lastDirTapAt.right = 0;
     actionQueue.length = 0;
+    // Drop every pad button's pointer/touch ownership too. If a pointerup is lost
+    // (app switch, blur, visibilitychange, release outside the window), the button
+    // would otherwise think it is still held and ignore all future presses.
+    for (let i = 0; i < PAD_STATES.length; i++) {
+      const pad = PAD_STATES[i];
+      pad.activePid = null; pad.activeTouchId = null; pad.lastTouchId = null; pad.lastPressAt = 0;
+      pad.btn.classList.remove("pressed");
+    }
     document.querySelectorAll(".ctrl.pressed").forEach((b) => b.classList.remove("pressed"));
   }
 
@@ -1534,10 +1576,10 @@
   document.querySelectorAll(".ctrl").forEach((btn) => {
     const k = btn.dataset.k;
     const isHold = (k === "left" || k === "right" || k === "guard" || k === "down" || k === "up");
-    let activePid = null;      // pointerId currently holding this button
-    let activeTouchId = null;  // touch identifier when the touch fallback pressed it
-    let lastTouchId = null;    // last touch that started on this button (for release safety)
-    let lastPressAt = 0;
+    // Per-button ownership lives in PAD_STATES so resetInputs() can clear it on blur /
+    // visibilitychange / screen change (no permanently stuck or dead buttons).
+    const pad = { btn: btn, k: k, isHold: isHold, activePid: null, activeTouchId: null, lastTouchId: null, lastPressAt: 0 };
+    PAD_STATES.push(pad);
 
     const firePress = () => {
       btn.classList.add("pressed");
@@ -1558,17 +1600,17 @@
     };
     const pressPointer = (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (activePid !== null || activeTouchId !== null) return;
+      if (pad.activePid !== null || pad.activeTouchId !== null) return;
       if (e.cancelable) e.preventDefault();
-      activePid = (e.pointerId !== undefined) ? e.pointerId : -1;
-      lastPressAt = nowMs();
+      pad.activePid = (e.pointerId !== undefined) ? e.pointerId : -1;
+      pad.lastPressAt = nowMs();
       firePress();
     };
     const releasePointer = (e) => {
-      if (activePid === null) return;
-      if (e && e.pointerId !== undefined && e.pointerId !== activePid) return;
-      activePid = null;
-      if (activeTouchId === null) fireRelease();
+      if (pad.activePid === null) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== pad.activePid) return;
+      pad.activePid = null;
+      if (pad.activeTouchId === null) fireRelease();
     };
     btn.addEventListener("pointerdown", pressPointer);
     window.addEventListener("pointerup", releasePointer);
@@ -1577,24 +1619,24 @@
     // Touch fallback: only when Pointer Events did not already press this gesture.
     const startTouch = (e) => {
       const tc = e.changedTouches && e.changedTouches[0];
-      lastTouchId = tc ? tc.identifier : -1;
-      if (activeTouchId !== null || activePid !== null) return;
-      if (nowMs() - lastPressAt < 500) return; // pointerdown already handled this touch
+      pad.lastTouchId = tc ? tc.identifier : -1;
+      if (pad.activeTouchId !== null || pad.activePid !== null) return;
+      if (nowMs() - pad.lastPressAt < 500) return; // pointerdown already handled this touch
       if (e.cancelable) e.preventDefault();
-      activeTouchId = lastTouchId;
-      lastPressAt = nowMs();
+      pad.activeTouchId = pad.lastTouchId;
+      pad.lastPressAt = nowMs();
       firePress();
     };
     const endTouch = (e) => {
-      if (activeTouchId === null && activePid === null) return;
+      if (pad.activeTouchId === null && pad.activePid === null) return;
       const list = e.changedTouches;
       const id = (list && list.length) ? list[0].identifier : null;
-      const mine = activeTouchId !== null && (id === null || id === activeTouchId);
-      const pointerTouch = activePid !== null && lastTouchId !== null && (id === null || id === lastTouchId);
+      const mine = pad.activeTouchId !== null && (id === null || id === pad.activeTouchId);
+      const pointerTouch = pad.activePid !== null && pad.lastTouchId !== null && (id === null || id === pad.lastTouchId);
       if (!mine && !pointerTouch) return; // another finger lifted: keep this button held
-      if (mine) activeTouchId = null;
-      if (pointerTouch) activePid = null;
-      if (activeTouchId === null && activePid === null) fireRelease();
+      if (mine) pad.activeTouchId = null;
+      if (pointerTouch) pad.activePid = null;
+      if (pad.activeTouchId === null && pad.activePid === null) fireRelease();
     };
     btn.addEventListener("touchstart", startTouch, { passive: false });
     btn.addEventListener("touchend", endTouch);
@@ -1615,7 +1657,8 @@
     else if (code === "KeyL") { if (!e.repeat) queueAction("special"); }
     else if (code === "Enter" || code === "Space") {
       if (state.screen === "title") {
-        if ($("stageSelectOverlay").classList.contains("open")) closeStageSelect();
+        if ($("guideModal").classList.contains("open")) closeGuide();
+        else if ($("stageSelectOverlay").classList.contains("open")) closeStageSelect();
         else if ($("howToOverlay").classList.contains("open")) closeHowto(true);
         else if (!hasSeenHowto()) openHowto("prestart");
         else startBtnTap();
@@ -1623,7 +1666,8 @@
       else if (state.screen === "vs") { startBattle(); }
     }
     else if (code === "Escape") {
-      if ($("stageSelectOverlay").classList.contains("open")) closeStageSelect();
+      if ($("guideModal").classList.contains("open")) closeGuide();
+      else if ($("stageSelectOverlay").classList.contains("open")) closeStageSelect();
       else if ($("howToOverlay").classList.contains("open")) closeHowto(howtoMode !== "prestart");
     }
   });
@@ -1636,6 +1680,8 @@
     else if (code === "ArrowUp" || code === "KeyW") input.up = false;
   });
   window.addEventListener("blur", resetInputs);
+  window.addEventListener("pagehide", resetInputs);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) resetInputs(); });
   document.addEventListener("contextmenu", (e) => { if (state.screen === "battle") e.preventDefault(); });
   document.addEventListener("pointerdown", unlockAudio, { passive: true });
   document.addEventListener("keydown", unlockAudio);
@@ -1681,6 +1727,26 @@
       if (state.e && state.e.onGround) state.e.y = GROUND;
     }
   });
+
+  // Fit to the really visible height. On X (Twitter) iOS in-app browser / SFSafariViewController
+  // the browser chrome makes the visible area shorter than 100dvh; --app-h drives #app height
+  // and .canvas-wrap max-height so the D-pad / attack buttons and modal footers stay on screen.
+  function fitViewport() {
+    try {
+      const vv = window.visualViewport;
+      const h = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 0);
+      if (h > 0) document.documentElement.style.setProperty("--app-h", h + "px");
+    } catch (e) {}
+    if (state.screen === "battle") {
+      resizeCanvas();
+      if (state.p && state.p.onGround) state.p.y = GROUND;
+      if (state.e && state.e.onGround) state.e.y = GROUND;
+    }
+  }
+  fitViewport();
+  window.addEventListener("resize", fitViewport, { passive: true });
+  window.addEventListener("orientationchange", function () { setTimeout(fitViewport, 150); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", fitViewport, { passive: true });
 
   /* ============================================================
      BATTLE CONSTANTS
@@ -2425,9 +2491,16 @@
     actionQueue.length = 0;
   }
 
-  function startVS(stageIdx) {
+  function startVS(stageIdx, isRetry) {
     stageIdx = Math.max(0, Math.min(2, stageIdx | 0));
     state.stage = stageIdx;
+    // Snapshot run totals at stage entry; Retry / Continue / Restart roll back to this
+    // snapshot so a failed attempt never inflates the Time / Rounds shown on Result.
+    if (!isRetry) {
+      state.stageBaseTime = state.totalTime || 0;
+      state.stageBaseWon = state.roundsWonTotal || 0;
+      state.stageBaseLost = state.roundsLostTotal || 0;
+    }
     const oppId = STAGES[stageIdx].opp;
     state.oppAlt = (oppId === state.player);
     const pd = FIGHTERS[state.player];
@@ -2491,8 +2564,15 @@
     showStartHint();
   }
 
+  function restoreStageBase() {
+    state.totalTime = state.stageBaseTime || 0;
+    state.roundsWonTotal = state.stageBaseWon || 0;
+    state.roundsLostTotal = state.stageBaseLost || 0;
+  }
+
   function retryMatch() {
     hideContinueBar();
+    restoreStageBase();
     state.roundsP = 0; state.roundsE = 0; state.roundNum = 1;
     state.p.gauge = 0; state.e.gauge = 0;
     startNextRound();
@@ -2519,6 +2599,7 @@
 
   function restartMatch() {
     hideContinueBar();
+    restoreStageBase();
     state.roundsP = 0; state.roundsE = 0; state.roundNum = 1;
     state.maxCombo = 0;
     state.p = null; state.e = null;
@@ -2540,6 +2621,7 @@
     if (s.roundsE >= 2) {
       s.phase = "continue"; s.phaseT = 0; s.continueT = 9.0;
       $("continueBar").classList.remove("hidden");
+      const bs = $("battleScreen"); if (bs) bs.classList.add("continuing");
       return;
     }
     s.roundNum = s.roundsP + s.roundsE + 1;
@@ -2563,7 +2645,10 @@
     }
   }
 
-  function hideContinueBar() { $("continueBar").classList.add("hidden"); }
+  function hideContinueBar() {
+    $("continueBar").classList.add("hidden");
+    const bs = $("battleScreen"); if (bs) bs.classList.remove("continuing");
+  }
 
   function goResult(kind) {
     state.resultKind = kind;
@@ -3999,14 +4084,17 @@
   /* ---------- result card (960 x 504 canvas) ---------- */
   function loadImgEl(src) {
     const im = IMGS[src];
-    if (im && im.complete && im.naturalWidth > 0) return Promise.resolve(im);
+    if (im && im.complete) return Promise.resolve(im.naturalWidth > 0 ? im : null);
     return new Promise(function (resolve) {
       const img = im || new Image();
       if (!im) IMGS[src] = img;
-      const ok = function () { resolve(img); };
-      img.addEventListener("load", ok, { once: true });
-      img.addEventListener("error", function () { resolve(null); }, { once: true });
+      let done = false;
+      const finish = function (v) { if (done) return; done = true; resolve(v); };
+      img.addEventListener("load", function () { finish(img); }, { once: true });
+      img.addEventListener("error", function () { finish(null); }, { once: true });
       if (!img.src) img.src = src;
+      // Never leave the result card pending forever if a decode/load event is missed.
+      setTimeout(function () { finish(loadOk(img) ? img : null); }, 4000);
     });
   }
   async function buildResultCard() {
@@ -4299,7 +4387,7 @@
     const again = $("resAgainBtn");
     if (again) onTap(again, function () { setSelectedStage(0); state.totalTime = 0; state.roundsWonTotal = 0; state.roundsLostTotal = 0; showScreen("select"); renderSelect(); });
     const retry = $("resRetryBtn");
-    if (retry) onTap(retry, function () { startVS(s.stage); });
+    if (retry) onTap(retry, function () { restoreStageBase(); startVS(s.stage, true); });
     const resStage = $("resStageSelectBtn");
     if (resStage) onTap(resStage, function () { openStageSelect("result"); });
     onTap($("resTitleBtn"), function () { showScreen("title"); });
@@ -4314,6 +4402,9 @@
     renderPrSlot("result", $("resPrSlot"));
     const prev = $("resCardPreview");
     if (prev) prev.removeAttribute("src");
+    // Reset the press-and-hold copy box so a previous result's URL box doesn't linger.
+    const copyBox = $("copyUrlBox");
+    if (copyBox) copyBox.hidden = true;
     state.cardCanvas = null;
     state.cardDataUrl = "";
     queueResultCard();
